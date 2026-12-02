@@ -6,7 +6,7 @@ export default defineConfig({
   site: 'https://example.com',
   integrations: [sitemap()],
   build: {
-    // 带宽小场景：CSS 强制内联进 HTML，每页只发一次请求
-    inlineStylesheets: 'always',
+    // 让浏览器在跨页浏览时复用带内容哈希的样式。
+    inlineStylesheets: 'never',
   },
 });

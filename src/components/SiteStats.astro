@@ -67,7 +67,7 @@ const stats = aggregateSiteStats(works.map(({ data }) => ({ type: data.type, ima
       return control && root.contains(control) ? control : null;
     };
     const show = (control: Element) => {
-      if (root.closest('[hidden]') || document.documentElement.dataset.activity === 'off') return;
+      if (root.closest('[hidden]')) return;
       anchor?.removeAttribute('aria-describedby');
       anchor = control;
       const key = control.getAttribute('data-stat-key');
@@ -126,9 +126,6 @@ const stats = aggregateSiteStats(works.map(({ data }) => ({ type: data.type, ima
     document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });
     window.addEventListener('resize', hide);
     window.addEventListener('pagehide', hide);
-    window.addEventListener('lightaria:activity', (event) => {
-      if (!(event as CustomEvent<boolean>).detail) hide();
-    });
   });
 </script>
 
@@ -165,4 +162,10 @@ const stats = aggregateSiteStats(works.map(({ data }) => ({ type: data.type, ima
   .site-stats-label:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .site-stats-tooltip { position: fixed; z-index: 101; width: max-content; max-width: min(280px, calc(100vw - 24px)); padding: 9px 12px; border: 1px solid var(--lg-border); border-radius: 8px; background: rgba(10,17,29,.97); color: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.25); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; pointer-events: none; }
   .site-stats-tooltip[hidden] { display: none !important; }
+  :global(html[data-site-style="xiaohongshu"]) .site-stats-track { stroke: var(--mobile-line); }
+  :global(html[data-site-style="xiaohongshu"]) .site-stats-label { color: var(--lg-text); }
+  :global(html[data-site-style="xiaohongshu"]) .site-stats-label:is(:hover, .is-active) { background: var(--mobile-control-hover); }
+  :global(html[data-site-style="xiaohongshu"]) .site-stats-arc:is(.is-active, :focus-visible) { stroke: var(--lg-text); }
+  :global(html[data-site-style="xiaohongshu"]) .site-stats-label:focus-visible { outline-color: var(--mobile-accent-ink); }
+  :global(html[data-site-style="xiaohongshu"]) .site-stats-tooltip { background: var(--mobile-panel); color: var(--lg-text); }
 </style>

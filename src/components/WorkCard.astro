@@ -1,5 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
+import { localImageSize } from '../lib/local-image-size';
 import { getCategory } from '../lib/work';
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 const { work, index = 0 } = Astro.props;
 const { title, type, cover, duration, tags, updated, images } = work.data;
 const poster = cover || (images && images[0]) || '';
+const size = await localImageSize(poster);
 // 图集模式：type=photo 时 images 生效（多图轮播）
 const isGallery = type === 'photo' && images && images.length > 0;
 // 封面容器比例：有封面图 → 自动按图片真实比例（瀑布流错落）；无封面 → 标题文字封面默认 3:2 横屏
@@ -35,6 +37,8 @@ const grad = [...work.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 5;
         <img
           src={poster}
           alt={title}
+          width={size?.width}
+          height={size?.height}
           loading={index < 2 ? 'eager' : 'lazy'}
           fetchpriority={index < 2 ? 'high' : 'auto'}
           decoding="async"

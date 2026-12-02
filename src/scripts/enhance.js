@@ -1,7 +1,29 @@
 // 内容增强：代码块工具条、友链复制、封面比例自适应、图片懒加载淡入。
 // 其中「代码块工具条」与「正文图片淡入」在加密文章解密后需要重跑，故抽成以 root 为参数的幂等函数。
 
-// 文章代码块：显示语言标签 + 右上角复制按钮
+function prepareCodeLines(code) {
+  let lineCount = code.querySelectorAll(':scope > .line').length;
+  if (!lineCount && !code.childElementCount && code.textContent) {
+    // 纯文本代码也使用 Shiki 的行结构，保留源码中的换行和空行。
+    const lines = code.textContent.split('\n');
+    const endsWithNewline = lines.at(-1) === '';
+    if (endsWithNewline) lines.pop();
+    const content = document.createDocumentFragment();
+    lines.forEach((text, index) => {
+      const line = document.createElement('span');
+      line.className = 'line';
+      line.textContent = text;
+      content.append(line);
+      if (index < lines.length - 1 || endsWithNewline) content.append('\n');
+    });
+    code.replaceChildren(content);
+    lineCount = lines.length;
+  }
+  if (lineCount >= 100) code.style.setProperty('--code-line-digits', String(lineCount).length);
+  return lineCount > 0;
+}
+
+// 文章代码块：行号、语言标签和复制按钮。
 // （Astro Shiki 渲染结构：<pre class="astro-code" data-language="xxx"><code>…）
 function enhanceCodeBlocks(root) {
   root.querySelectorAll('.md pre').forEach((pre) => {
@@ -9,6 +31,7 @@ function enhanceCodeBlocks(root) {
     if (pre.querySelector('.code-copy')) return;
     const code = pre.querySelector('code');
     if (!code) return;
+    const hasCodeLines = prepareCodeLines(code);
     pre.classList.add('code-block');
     // 语言：优先 pre[data-language]，兜底 code class="language-*"
     const lang =
@@ -27,7 +50,7 @@ function enhanceCodeBlocks(root) {
     btn.setAttribute('aria-label', '复制代码');
     btn.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
     btn.addEventListener('click', () => {
-      const text = code.innerText;
+      const text = hasCodeLines ? code.textContent : code.innerText;
       const copy = async () => {
         try { await navigator.clipboard.writeText(text); }
         catch (e) {
@@ -95,17 +118,6 @@ document.querySelectorAll('.friends-info__copy').forEach((btn) => {
       }, 1500);
     });
   });
-});
-
-// 封面图自适应：图片加载后按真实宽高比设置卡片比例（cover 不再按 ratio 字段裁切）
-document.querySelectorAll('.work-cover img').forEach((img) => {
-  const fit = () => {
-    if (img.naturalWidth && img.naturalHeight) {
-      const cover = img.closest('.work-cover');
-      if (cover) cover.style.aspectRatio = img.naturalWidth + ' / ' + img.naturalHeight;
-    }
-  };
-  if (img.complete) fit(); else img.addEventListener('load', fit);
 });
 
 // 首页信息流封面图：加载完成淡入（消除滚动懒加载时的闪动）

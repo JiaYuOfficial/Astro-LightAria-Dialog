@@ -1,7 +1,7 @@
 {
   "name": "lightaria",
   "type": "module",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "LightAria 光影咏叹调 · 摄影作品集（Astro 静态博客，光与影的对白）",
   "scripts": {
@@ -12,6 +12,6 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
-    "astro": "^7.2.4"
+    "astro": "^7.4.14"
   }
 }

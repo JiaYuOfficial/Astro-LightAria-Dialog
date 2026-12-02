@@ -32,7 +32,7 @@ export const site = {
 
 - `title`：一句话简介。
 - `basics`：基本信息键值对（坐标 / 邮箱 / 微信 / 擅长）。
-- `activity`：下方活跃日历与全站环图的默认显示开关 `enabled`、统计时区 `timeZone`。
+- `activity`：下方活跃日历与全站环图的站点显示开关 `enabled`、统计时区 `timeZone`。
 
 旧配置中的顶层 `site.title` / `site.brand` 已合并为 `site.name`；`profile.name` / `profile.avatar` 已移到 `user.name` / `user.avatar`，旧字段不再读取。注意 `profile.title` 仍是简介，不需要删除。
 

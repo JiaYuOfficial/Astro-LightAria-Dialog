@@ -9,10 +9,9 @@ import {
 } from '../lib/activity';
 
 interface Props {
-  enabled?: boolean;
   timeZone?: string;
 }
-const { enabled = true, timeZone = DEFAULT_ACTIVITY_TIME_ZONE } = Astro.props;
+const { timeZone = DEFAULT_ACTIVITY_TIME_ZONE } = Astro.props;
 const [works, moments] = await Promise.all([getCollection('works'), getCollection('moments')]);
 // 只向浏览器传每日聚合数量，不包含正文、标题或访问密码。
 const counts = aggregateActivityDates(works.map((entry) => entry.data.date), moments.map((entry) => entry.data.date), timeZone);
@@ -28,7 +27,6 @@ const payload = JSON.stringify(counts).replace(/</g, '\\u003c');
   data-start-date={calendar.startDate}
   data-end-date={calendar.endDate}
   style={`--activity-columns:${calendar.weeks.length}`}
-  hidden={!enabled}
   aria-label="站点活跃记录与内容构成统计"
 >
   <div class="activity-overview">
@@ -87,7 +85,7 @@ const payload = JSON.stringify(counts).replace(/</g, '\\u003c');
     const showTooltip = (date: string) => {
       const day = visibleDays.find((item) => item.date === date);
       const button = buttons().find((item) => item.dataset.date === date);
-      if (!day || !button || root.hidden) return;
+      if (!day || !button) return;
       tooltip.textContent = describeActivityDay(day).replace('：', '\n');
       tooltip.hidden = false;
       const rect = button.getBoundingClientRect();
@@ -113,7 +111,7 @@ const payload = JSON.stringify(counts).replace(/</g, '\\u003c');
       }
     };
     const scrollToLatest = () => requestAnimationFrame(() => {
-      if (!root.hidden) scroll.scrollLeft = scroll.scrollWidth;
+      scroll.scrollLeft = scroll.scrollWidth;
     });
     const render = () => {
       hideTooltip();
@@ -202,10 +200,6 @@ const payload = JSON.stringify(counts).replace(/</g, '\\u003c');
       if (!grid.contains(event.target as Node)) hideTooltip();
     });
     window.addEventListener('resize', hideTooltip);
-    window.addEventListener('lightaria:activity', (event) => {
-      hideTooltip();
-      if ((event as CustomEvent<boolean>).detail) { refresh(); scrollToLatest(); }
-    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) hideTooltip();
       else refresh();
@@ -231,8 +225,6 @@ const payload = JSON.stringify(counts).replace(/</g, '\\u003c');
     -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(160%);
     backdrop-filter: blur(var(--lg-blur)) saturate(160%);
   }
-  .activity-heatmap[hidden] { display: none !important; }
-  :global(body.style-flat) .activity-heatmap { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .activity-overview { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 24px; align-items: center; }
   .activity-calendar-pane { min-width: 0; container-type: inline-size; }
   .activity-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px; scrollbar-width: thin; }
@@ -245,7 +237,10 @@ const payload = JSON.stringify(counts).replace(/</g, '\\u003c');
   .activity-months span { white-space: nowrap; }
   .activity-days { position: relative; grid-auto-flow: column; grid-template-rows: repeat(7, var(--activity-cell)); }
   .activity-day, .activity-pad { width: var(--activity-cell); height: var(--activity-cell); border-radius: 3px; }
-  .activity-day, .activity-pad { background: #353f50; border: 1px solid rgba(255,255,255,.18); }
+  .activity-day, .activity-pad {
+    background: var(--activity-cell-empty, #353f50);
+    border: 1px solid var(--activity-cell-border, rgba(255,255,255,.18));
+  }
   .activity-day { padding: 0; margin: 0; appearance: none; cursor: pointer; }
   .activity-day[data-level="1"] { background: color-mix(in srgb, var(--lg-accent-solid) 55%, #263041); }
   .activity-day[data-level="2"] { background: color-mix(in srgb, var(--lg-accent-solid) 78%, #263041); }
@@ -256,4 +251,20 @@ const payload = JSON.stringify(counts).replace(/</g, '\\u003c');
   .activity-tooltip[hidden] { display: none !important; }
   @media (max-width: 960px) { .activity-overview { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
   @media (max-width: 720px) { .activity-heatmap { margin-top: 22px; padding: 12px; } }
+  :global(html[data-site-style="xiaohongshu"]) .activity-heatmap {
+    margin-top: 12px;
+    padding: 12px 0 0;
+    border: 0;
+    border-top: 1px solid var(--mobile-line);
+    border-radius: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :global(html[data-site-style="xiaohongshu"]) .activity-overview { gap: 8px; }
+  :global(html[data-site-style="xiaohongshu"]) .activity-tooltip { background: var(--mobile-panel); color: var(--lg-text); }
+  :global(html[data-site-style="xiaohongshu"][data-mobile-theme="light"]) .activity-heatmap {
+    --activity-cell-empty: #e8eef4;
+    --activity-cell-border: rgba(39,63,89,.16);
+  }
 </style>

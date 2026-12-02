@@ -1,0 +1,82 @@
+:where(html:not([data-site-style="xiaohongshu"])) {
+  /* 手机端列表自适应：缩小封面与字体，避免行过高、信息显示不全 */
+  @media (max-width: 640px) {
+    body.layout-list .work-cover { width: 120px; }
+    body.layout-list .work-info { padding: 10px 14px 10px 16px; }
+    body.layout-list .work-info__main { flex: 1; min-width: 0; }
+    body.layout-list .work-title { font-size: 15px; -webkit-line-clamp: 2; }
+    body.layout-list .work-chip { font-size: 11px; padding: 2px 9px; }
+    body.layout-list .work-chips { gap: 5px; margin-top: 6px; }
+    body.layout-list .work-arrow { width: 18px; height: 18px; }
+    body.layout-list .cover-text__main { font-size: 13px; }
+  }
+
+  @media (max-width: 880px) {
+    #toTop { display: none; }
+  }
+
+  /* ---------- 手机端主页整体缩小（≤880px） ---------- */
+  @media (max-width: 880px) {
+    .lg-nav { padding: 8px 11px; gap: 7px; }
+    .lg-nav__brand { font-size: var(--nav-title-m, 15px); gap: 7px; }
+    .lg-nav__brand small { font-size: 11px; }
+    .lg-nav__logo { width: 26px; height: 26px; }
+    .lg-nav__identity { gap: 7px; }
+    .lg-search-btn { width: 30px; height: 30px; }
+    .feed-wrap { padding: 0 8px; margin: 10px auto 52px; }
+    .masonry { column-gap: 6px; }
+    .feed-item { margin-bottom: 8px; }
+    .work-info { padding: 5px 7px 7px; }
+    .work-title { font-size: 12px; }
+    .work-chip { font-size: 8.5px; padding: 1px 5px; }
+    .cover-text__main { font-size: 15px; -webkit-line-clamp: 3; }
+    .cover-text__sub { font-size: 9.5px; }
+    .work-date { font-size: 10.5px; }
+    .tabbar { bottom: calc(24px + env(safe-area-inset-bottom)); padding: 9px 12px; }
+    .tabbar-item { padding: 9px 15px; font-size: 13px; }
+    .tabbar-item svg { width: 15px; height: 15px; }
+    .tabbar-sep { height: 15px; }
+    .tag-panel { bottom: calc(82px + env(safe-area-inset-bottom)); width: calc(100vw - 24px); padding: 10px; gap: 6px; }
+    .tag-opt { padding: 5px 12px; font-size: 12px; }
+    .settings-panel { bottom: calc(82px + env(safe-area-inset-bottom)); }
+    .toc-panel { bottom: calc(82px + env(safe-area-inset-bottom)); width: calc(100vw - 24px); }
+
+    /* 手机端归档页缩小 */
+    .archive-card { padding: 18px 16px; }
+    .archive-title { font-size: 20px; }
+    .archive-count { margin-bottom: 16px; font-size: 12px; }
+    .archive-tabs { padding: 4px; gap: 4px; margin-bottom: 18px; }
+    .archive-tab { padding: 6px 15px; font-size: 12.5px; }
+    .archive-year { margin-bottom: 22px; }
+    .archive-year__title { font-size: 15.5px; margin-bottom: 8px; gap: 8px; }
+    .archive-year__title small { font-size: 11px; }
+    .archive-item { gap: 10px; padding: 8px 10px; }
+    .archive-item__date { width: 40px; font-size: 11px; }
+    .archive-item__title { font-size: 14px; }
+    .archive-item__tag { font-size: 10.5px; padding: 1px 8px; }
+    .cat-filter { padding: 8px 10px; gap: 6px; margin-bottom: 20px; }
+    .cat-filter__pill { padding: 4px 12px; font-size: 12px; }
+    /* 列表模式手机统一行高 */
+    body.layout-list .work-card a { height: 116px; }
+    body.layout-list .work-cover { width: 150px; }
+    body.layout-list .work-info { padding: 10px 12px 10px 16px; }
+    body.layout-list .work-title { font-size: 15px; -webkit-line-clamp: 2; }
+    body.layout-list .work-chips { flex-wrap: wrap; }
+    body.layout-list .work-chip { font-size: 11px; padding: 2px 9px; }
+    /* 简洁列表手机适配 */
+    body.layout-compact .work-card a { min-height: 58px; }
+    body.layout-compact .work-info { padding: 8px 12px; gap: 8px; }
+    body.layout-compact .work-title { font-size: 14px; }
+    body.layout-compact .work-date { display: none; }
+    body.layout-compact .work-chip { font-size: 10px; padding: 1px 7px; }
+  }
+
+  /* 窄屏（≤480px）：底栏只留图标，文字隐藏，防止溢出 */
+  @media (max-width: 480px) {
+    .tabbar { gap: 3px; padding: 8px 10px; }
+    .tabbar-item { padding: 8px 11px; font-size: 12px; }
+    .tabbar-item span { display: none; }
+    .tabbar-item { gap: 0; }
+    .tabbar-sep { display: none; }
+  }
+}

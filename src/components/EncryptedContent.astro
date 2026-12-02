@@ -305,4 +305,9 @@ const sessionKey = `lightaria:pw:${slug}`;
     opacity: 0.5;
     cursor: not-allowed;
   }
+  :global(html[data-site-style="xiaohongshu"]) .enc-panel { margin-bottom: 12px; padding: 14px 0; border: 0; background: transparent; }
+  :global(html[data-site-style="xiaohongshu"]) .enc-icon { color: var(--mobile-accent-ink); }
+  :global(html[data-site-style="xiaohongshu"]) #password-input { font-size: 16px; border-color: var(--lg-border); background: var(--mobile-control); }
+  :global(html[data-site-style="xiaohongshu"]) #password-submit { color: var(--mobile-accent-ink); border-color: var(--lg-accent-border); background: var(--lg-accent); }
+  :global(html[data-site-style="xiaohongshu"][data-mobile-theme="light"]) .enc-error { color: #b72433; }
 </style>

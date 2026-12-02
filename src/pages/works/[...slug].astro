@@ -4,6 +4,7 @@ import EncryptedContent from '../../components/EncryptedContent.astro';
 import { getCollection, render } from 'astro:content';
 import { site } from '../../config/site';
 import { getCategory } from '../../lib/work';
+import { localImageSize } from '../../lib/local-image-size';
 import { resolveSiteIdentity } from '../../lib/site-identity';
 
 export async function getStaticPaths() {
@@ -22,6 +23,7 @@ const related = all
 const { title, tag, type, cover, duration, date, video, tags, updated, images } = work.data;
 // 图集模式：type=photo 时 images 生效（多图轮播）
 const isGallery = type === 'photo' && images && images.length > 0;
+const gallerySize = isGallery ? await localImageSize(images[0]) : undefined;
 const category = getCategory(work);
 
 // 加密文章：正文与目录加密后下发，需在浏览器端输入密码解密（元数据/封面保持公开）
@@ -54,7 +56,7 @@ function titlePoster(title: string, tag: string): string {
   return 'data:image/svg+xml,' + encodeURIComponent(svg);
 }
 
-// 文章目录：自动解析 md 标题（h2/h3），统一展示在正文底部
+// 文章目录：宽屏并排展示，窄屏由目录按钮打开。
 const toc = headings.filter((h) => h.depth <= 3);
 const dateStr = date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
 
@@ -99,7 +101,7 @@ const breadcrumbLd = {
       <div class="article-hero">
         {isGallery ? (
           <div class="gallery" id="gallery">
-            <div class="gallery__track">
+            <div class="gallery__track" style={gallerySize && `--gallery-ratio: ${gallerySize.width} / ${gallerySize.height}`}>
               {images.map((src, i) => (
                 <div class="gallery__slide">
                   <img src={src} alt={`${title} ${i + 1}`} loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} decoding="async" />
@@ -183,7 +185,7 @@ const breadcrumbLd = {
             {toc.length > 0 && (
               <Fragment slot="toc">
                 {toc.map((h) => (
-                  <button type="button" data-d={h.depth} data-t={h.text}>{h.text}</button>
+                  <button type="button" data-d={h.depth} data-heading={h.slug}>{h.text}</button>
                 ))}
               </Fragment>
             )}
@@ -226,68 +228,128 @@ const breadcrumbLd = {
             </div>
           )}
         </div>
-      </div>    </article>
+      </div>
+    </article>
+    {toc.length > 0 && (
+      <aside class="toc-panel" id="tocPanel" data-locked={isEncrypted ? 'true' : undefined} hidden={isEncrypted}>
+        <div class="toc-panel__header">
+          <span class="toc-panel__title" id="tocTitle">文章目录</span>
+          <button type="button" class="toc-panel__close" id="tocPanelClose" aria-label="关闭目录">×</button>
+        </div>
+        <nav aria-labelledby="tocTitle">
+          {/* 加密文章：明文目录不下发，解密后由客户端注入 */}
+          {!isEncrypted && toc.map((h) => (
+            <button type="button" data-d={h.depth} data-heading={h.slug}>{h.text}</button>
+          ))}
+        </nav>
+      </aside>
+    )}
   </main>
 
   <!-- 当前文章数据（供底栏分享按钮使用） -->
   <div id="pageShare" data-title={title} data-cover={cover || ''} data-tag={category} data-date={dateStr + (updated ? ` · 更新 ${updated}` : '')} data-slug={work.id} hidden></div>
 
-  {toc.length > 0 && (
-    <div class="toc-panel" id="tocPanel" data-locked={isEncrypted ? 'true' : undefined} hidden>
-      <div class="toc-panel__header">
-        <span class="toc-panel__title">文章目录</span>
-        <button type="button" class="toc-panel__close" id="tocPanelClose" aria-label="关闭目录">×</button>
-      </div>
-      <nav>
-        {/* 加密文章：明文目录不下发，解密后由客户端注入 */}
-        {!isEncrypted && toc.map((h) => (
-          <button type="button" data-d={h.depth} data-t={h.text}>{h.text}</button>
-        ))}
-      </nav>
-    </div>
-  )}
-
   <script>
-    // 目录集成在底栏：点击「目录」按钮展开/折叠面板，宽度与底栏一致
     const tocBtn = document.getElementById('tocBtn');
     const tocSep = document.getElementById('tocSep');
     const tocPanel = document.getElementById('tocPanel');
+    const tocNav = tocPanel?.querySelector('nav');
     const tocPanelClose = document.getElementById('tocPanelClose');
     const tabbar = document.querySelector<HTMLElement>('.tabbar');
+    const desktopToc = matchMedia('(width > 880px)');
+    const scrollBehavior = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
 
-    // 有目录的文章才显示底栏目录按钮，并同步面板宽度
-    function syncToc() {
-      if (!tocPanel) return; // 无目录：按钮保持隐藏
-      // 加密文章未解密时目录为空：按钮保持隐藏，解密后再点亮
-      if (tocPanel.dataset.locked === 'true') {
-        if (tocBtn) tocBtn.hidden = true;
-        if (tocSep) tocSep.hidden = true;
-        return;
+    const tocSections: { item: HTMLButtonElement; heading: HTMLElement }[] = [];
+    let currentTocItem: HTMLButtonElement | undefined;
+    let tocFrame = 0;
+
+    function revealCurrentTocItem() {
+      if (!tocPanel || tocPanel.hidden || !currentTocItem) return;
+      for (const scroller of [tocNav, tocPanel]) {
+        if (!scroller || scroller.scrollHeight <= scroller.clientHeight) continue;
+        const top = scroller.getBoundingClientRect().top + scroller.clientTop;
+        const bottom = top + scroller.clientHeight;
+        const item = currentTocItem.getBoundingClientRect();
+        if (item.top < top) scroller.scrollTop += item.top - top;
+        else if (item.bottom > bottom) scroller.scrollTop += item.bottom - bottom;
       }
-      if (tocBtn) tocBtn.hidden = false;
-      if (tocSep) tocSep.hidden = false;
-      if (tabbar) tocPanel.style.width = tabbar.offsetWidth + 'px';
+    }
+
+    function queueTocUpdate() {
+      if (tocFrame || !tocSections.length) return;
+      tocFrame = requestAnimationFrame(() => {
+        tocFrame = 0;
+        const readingLine = parseFloat(getComputedStyle(tocSections[0].heading).scrollMarginTop) + 4;
+        const page = document.documentElement;
+        // 末尾的标题可能因为剩余正文太短，滚不到顶部阅读线。
+        const atEnd = window.scrollY > 0 && page.scrollHeight - page.clientHeight - window.scrollY <= 1;
+        const section = atEnd ? tocSections.at(-1) : tocSections.findLast(({ heading }) =>
+          heading.getBoundingClientRect().top <= readingLine);
+        if (currentTocItem === section?.item) return;
+        currentTocItem?.removeAttribute('aria-current');
+        currentTocItem = section?.item;
+        currentTocItem?.setAttribute('aria-current', 'location');
+        revealCurrentTocItem();
+      });
+    }
+
+    function syncTocSections() {
+      tocSections.length = 0;
+      tocNav?.querySelectorAll<HTMLButtonElement>('button[data-heading]').forEach((item) => {
+        const heading = document.getElementById(item.dataset.heading ?? '');
+        if (heading) tocSections.push({ item, heading });
+      });
+      queueTocUpdate();
+    }
+
+    function resetTocPosition(panel: HTMLElement) {
+      for (const property of ['left', 'top', 'bottom', 'transform']) {
+        panel.style.removeProperty(property);
+      }
+    }
+
+    function syncToc() {
+      if (!tocPanel) return;
+      const popover = !desktopToc.matches;
+      const locked = tocPanel.dataset.locked === 'true';
+      const modeChanged = tocPanel.hasAttribute('data-popover') !== popover;
+      if (!popover || locked || modeChanged) {
+        tocPanel.hidden = popover || locked;
+        tocPanel.classList.remove('out');
+        tocBtn?.setAttribute('aria-expanded', 'false');
+      }
+      tocPanel.toggleAttribute('data-popover', popover);
+      if (tocBtn) tocBtn.hidden = !popover || locked;
+      if (tocSep) tocSep.hidden = !popover || locked;
+      if (!popover && modeChanged) resetTocPosition(tocPanel);
+      tocPanel.style.width = popover && !locked && tabbar ? tabbar.offsetWidth + 'px' : '';
+      if (modeChanged) revealCurrentTocItem();
+      queueTocUpdate();
     }
     window.addEventListener('resize', syncToc);
-    // 加密文章解密后重新同步目录按钮显隐与面板宽度
+    window.addEventListener('lightaria:style', syncToc);
     window.addEventListener('lightaria:decrypted', syncToc);
     syncToc();
+    if (tocNav) {
+      syncTocSections();
+      window.addEventListener('lightaria:decrypted', syncTocSections);
+      window.addEventListener('scroll', queueTocUpdate, { passive: true });
+      window.addEventListener('pageshow', queueTocUpdate);
+      const article = document.querySelector('.article-card');
+      if (article) new ResizeObserver(queueTocUpdate).observe(article);
+    }
 
     function openToc() {
-      if (!tocPanel) return;
+      if (!tocPanel || desktopToc.matches || tocPanel.dataset.locked === 'true') return;
       if (tabbar) tocPanel.style.width = tabbar.offsetWidth + 'px';
-      tocPanel.scrollTop = 0; // 再次打开时目录复位到顶部
-      // 复位拖拽位置：清掉内联定位，回到 CSS 默认位置（底部居中）
-      tocPanel.style.left = '';
-      tocPanel.style.top = '';
-      tocPanel.style.bottom = '';
-      tocPanel.style.transform = '';
+      resetTocPosition(tocPanel);
       // 与设置面板互斥：打开目录时收起设置
       const sp = document.getElementById('settingsPanel');
       if (sp) window.forceClosePanel(sp);
       window.openPanel(tocPanel);
+      revealCurrentTocItem();
     }
-    function closeToc() { window.closePanel(tocPanel); }
+    function closeToc() { if (!desktopToc.matches) window.closePanel(tocPanel); }
     window.openToc = openToc;
     window.closeToc = closeToc;
     // 可折叠：再次点击底栏目录按钮收起
@@ -306,7 +368,7 @@ const breadcrumbLd = {
       }
       function startDrag(e) {
         // 关闭按钮不参与拖拽（避免 touchstart 的 preventDefault 吞掉点击）
-        if (e.target.closest('.toc-panel__close')) return;
+        if (desktopToc.matches || e.target.closest('.toc-panel__close')) return;
         dragging = true;
         const p = getPos(e);
         sx = p.x; sy = p.y;
@@ -320,7 +382,7 @@ const breadcrumbLd = {
         document.addEventListener('touchend', endDrag);
       }
       function onMove(e) {
-        if (!dragging) return;
+        if (!dragging || desktopToc.matches) return;
         const p = getPos(e);
         if (p.x == null || p.y == null) return;
         tocPanel.style.transform = 'none';
@@ -367,7 +429,7 @@ const breadcrumbLd = {
     // 图集轮播（小红书式左右滑动）：scroll-snap + 箭头 + 圆点指示器
     const gallery = document.getElementById('gallery');
     if (gallery) {
-      const gTrack = gallery.querySelector('.gallery__track');
+      const gTrack = gallery.querySelector<HTMLElement>('.gallery__track');
       const gSlides = gallery.querySelectorAll<HTMLElement>('.gallery__slide');
       const dotsWrap = document.getElementById('galleryDots');
       // 统一比例：以第一张图为基准定容器比例，其余图 contain 完整显示（留白为白边）
@@ -375,7 +437,9 @@ const breadcrumbLd = {
       if (firstImg) {
         const setRatio = () => {
           if (firstImg.naturalWidth && firstImg.naturalHeight) {
-            gSlides[0].style.aspectRatio = firstImg.naturalWidth + '/' + firstImg.naturalHeight;
+            const ratio = firstImg.naturalWidth + '/' + firstImg.naturalHeight;
+            gTrack.style.setProperty('--gallery-ratio', ratio);
+            gSlides[0].style.aspectRatio = ratio;
           }
         };
         if (firstImg.complete) setRatio();
@@ -391,7 +455,8 @@ const breadcrumbLd = {
       };
       const goTo = (i) => {
         gIdx = Math.min(Math.max(i, 0), gSlides.length - 1);
-        gTrack.scrollTo({ left: gSlides[gIdx].offsetLeft, behavior: 'smooth' });
+        setDot();
+        gTrack.scrollTo({ left: gSlides[gIdx].offsetLeft, behavior: scrollBehavior() });
       };
       if (dotsWrap) {
         gSlides.forEach((_, i) => {
@@ -413,17 +478,10 @@ const breadcrumbLd = {
       });
     }
 
-    // 目录链接：按标题文本匹配滚动，向上偏移避开悬浮导航
-    // 委派到 #tocPanel（外壳静态存在），加密文章解密后动态注入的目录项同样可点
+    // 解密后注入的目录项也能按正文标题锚点跳转。
     tocPanel?.addEventListener('click', (e) => {
-      const el = (e.target as Element).closest<HTMLElement>('[data-t]');
-      if (!el || !tocPanel.contains(el)) return;
-      const heads = [...document.querySelectorAll('.md h2, .md h3')];
-      const target = heads.find((h) => h.textContent.trim() === el.dataset.t);
-      if (target) {
-        const y = target.getBoundingClientRect().top + window.scrollY - 84;
-        window.scrollTo({ top: Math.max(y, 0), behavior: 'smooth' });
-      }
+      const heading = (e.target as Element).closest<HTMLElement>('[data-heading]')?.dataset.heading;
+      if (heading) document.getElementById(heading)?.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
     });
   </script>
 </BaseLayout>

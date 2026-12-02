@@ -1,0 +1,113 @@
+---
+import { site } from '../config/site';
+interface Props { isHome: boolean }
+const { isHome } = Astro.props;
+---
+<a class="lg-search-btn journal-home" href="/" aria-label="首页" title="首页" aria-current={isHome ? "page" : undefined}>
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 10.5L12 3l9 7.5M5 9.5V21h14V9.5" />
+  </svg>
+  <span>首页</span>
+</a>
+{
+  site.pages.moments && (
+    <a
+      class="lg-search-btn"
+      href="/moments/"
+      aria-current={Astro.url.pathname.startsWith("/moments") ? "page" : undefined}
+      aria-label="动态"
+      title="动态"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="4.5" />
+        </>
+      </svg>
+      <span>动态</span>
+    </a>
+  )
+}
+{
+  site.pages.archive && (
+    <a
+      class="lg-search-btn"
+      href="/archive/"
+      aria-current={Astro.url.pathname.startsWith("/archive") ? "page" : undefined}
+      aria-label="归档"
+      title="归档"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+      </svg>
+      <span>归档</span>
+    </a>
+  )
+}
+{
+  site.pages.friends && (
+    <a
+      class="lg-search-btn"
+      href="/friends/"
+      aria-current={Astro.url.pathname.startsWith("/friends") ? "page" : undefined}
+      aria-label="友情链接"
+      title="友情链接"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+      </svg>
+      <span>友链</span>
+    </a>
+  )
+}
+{
+  site.pages.about && (
+    <a
+      class="lg-search-btn"
+      href="/about/"
+      aria-current={Astro.url.pathname.startsWith("/about") ? "page" : undefined}
+      aria-label="个人主页"
+      title="个人主页"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <>
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </>
+      </svg>
+      <span>关于</span>
+    </a>
+  )
+}

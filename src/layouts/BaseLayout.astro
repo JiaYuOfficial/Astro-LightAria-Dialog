@@ -1,11 +1,22 @@
 ---
-import "../styles/global.css";
+import SiteNavigation from "../components/SiteNavigation.astro";
+import PageActions from "../components/PageActions.astro";
+import globalStyles from "../styles/global.css?url";
+import glassPreferences from "../styles/glass-preferences.css?url";
+import classicMobileStyles from "../styles/mobile-classic.css?url";
+import xiaohongshuStyles from "../styles/xiaohongshu.css?url";
 import { getCollection } from "astro:content";
 import { site } from "../config/site";
 import { getCategory } from "../lib/work";
 import { absoluteAssetUrl, formatPageTitle, resolveSiteIdentity } from "../lib/site-identity";
 
 const identity = resolveSiteIdentity(site);
+const defaultStyle = site.mobileXiaohongshuMode ? "xiaohongshu" : "glass";
+
+const journal = defaultStyle === "xiaohongshu";
+const journalDarkBackground = "#252220";
+const TopButtons = journal ? PageActions : SiteNavigation;
+const BottomButtons = journal ? SiteNavigation : PageActions;
 
 interface Props {
   title?: string;
@@ -56,6 +67,7 @@ const themeCss = `
   --lg-accent: ${accentSoft};
   --lg-accent-border: ${accentBorder};
   --lg-accent-solid: ${accent};
+  --journal-dark-background: ${journalDarkBackground};
   --bg-dim: ${site.bgDim ?? 0.55};
   ${site.background ? `--bg-img: url("${site.background}");` : ""}
 }
@@ -65,13 +77,22 @@ const themeCss = `
 <!doctype html>
 <html
   lang="zh-CN"
-  data-activity={site.profile.activity.enabled ? "on" : "off"}
+  data-site-style={defaultStyle}
+  data-mobile-theme="dark"
   style={`--nav-title-d:${site.navTitle?.desktop ?? 25}px;--nav-title-m:${site.navTitle?.mobile ?? 15}px`}
 >
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0e1420" />
+    <link rel="expect" blocking="render" href="#page-actions" />
+    <style is:inline>
+      @supports selector(:active-view-transition-type(page-forward)) {
+        @media (prefers-reduced-motion: no-preference) {
+          @view-transition { navigation: auto; }
+        }
+      }
+    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta id="mobileThemeColor" name="theme-color" content={journal ? journalDarkBackground : "#0e1420"} data-dark={journalDarkBackground} data-light="#ffffff" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <meta
@@ -100,19 +121,46 @@ const themeCss = `
         />
       ))
     }
-    <!-- 站点色系：由 src/config/site.ts 的 theme.accent 派生 -->
-    <style is:global set:html={themeCss}></style>
-    <!-- 首屏先恢复活跃记录偏好，避免隐藏设置在脚本加载前短暂闪现 -->
+    <!-- 首屏先恢复风格与深浅外观，避免初始样式闪现 -->
     <script is:inline>
       try {
-        const activityPreference = localStorage.getItem("lightaria-activity");
-        if (activityPreference === "on" || activityPreference === "off") {
-          document.documentElement.dataset.activity = activityPreference;
-        }
+        const root = document.documentElement;
+        const savedStyle = localStorage.getItem("lightaria-style") ?? localStorage.getItem("photo-blog-style");
+        const style = savedStyle === "flat" ? "xiaohongshu" : savedStyle;
+        if (["xiaohongshu", "glass"].includes(style)) root.dataset.siteStyle = style;
+        if (localStorage.getItem("lightaria-mobile-theme") === "light") root.dataset.mobileTheme = "light";
+        const color = document.getElementById("mobileThemeColor");
+        color.content = root.dataset.siteStyle === "xiaohongshu" ? color.dataset[root.dataset.mobileTheme] : "#0e1420";
       } catch {
         // 存储不可用时使用站点配置的默认值。
       }
     </script>
+    <script is:inline>
+      // 在首次绘制前确定方向，浏览器从往返缓存恢复页面时也会触发。
+      window.addEventListener("pagereveal", (event) => {
+        const transition = event.viewTransition;
+        if (!transition) return;
+        const activation = window.navigation?.activation;
+        if (!transition.types || !activation?.from?.url || !activation.entry?.url) {
+          transition.skipTransition();
+          return;
+        }
+        const section = (url) => new URL(url).pathname.split("/")[1].replace(/^index\.html$/, "");
+        const sections = ["", "moments", "archive", "friends", "about", "categories", "works"];
+        const from = sections.indexOf(section(activation.from.url));
+        const to = sections.indexOf(section(activation.entry.url));
+        const backward = from >= 0 && to >= 0 && from !== to
+          ? to < from
+          : activation.navigationType === "traverse" && activation.entry.index < activation.from.index;
+        transition.types.add(backward ? "page-backward" : "page-forward");
+        document.documentElement.dataset.pageArrival = "";
+      });
+    </script>
+    <link rel="stylesheet" href={globalStyles} />
+    <style is:inline set:html={themeCss}></style>
+    <link rel="stylesheet" href={glassPreferences} />
+    <link rel="stylesheet" href={classicMobileStyles} />
+    <link rel="stylesheet" href={xiaohongshuStyles} />
 
     <!-- 性能：预连接媒体域名（图床/视频 CDN），减少 TLS 握手延迟 -->
     {
@@ -128,14 +176,12 @@ const themeCss = `
     class={site.showBackground && site.background ? "has-bg" : ""}
     data-layout-desktop={site.layoutDesktop}
     data-layout-mobile={site.layoutMobile}
-    data-default-style={site.style}
     data-default-bg={site.showBackground}
     data-default-blur={site.glassBlur}
     data-default-bgdim={site.bgDim ?? 0.55}
     data-default-font={site.mdFontSize}
     data-default-feed={site.feed.mode}
     data-default-accent={site.theme.accent}
-    data-default-activity={site.profile.activity.enabled}
   >
     {
       site.comments.enabled && (
@@ -158,8 +204,8 @@ const themeCss = `
         </script>
       )
     }
-    <!-- 顶部导航：品牌 + 操作按钮（分类 / 归档 / 搜索） -->
-    <nav class="lg-nav">
+    <!-- 扁平风格的顶栏放页面工具，模糊玻璃风格的顶栏放站点导航。 -->
+    <nav class="lg-nav" aria-label={journal ? "页面操作" : "站点导航"}>
       <a class="lg-nav__brand" href="/" aria-label={`${identity.name} 首页`}>
         {identity.logo && <img class="lg-nav__logo" data-site-logo src={identity.logo} alt="" width="32" height="32" decoding="async" />}
         <span class="lg-nav__identity">
@@ -169,105 +215,14 @@ const themeCss = `
       </a>
 
       <div class="lg-nav__actions">
-        {
-          site.pages.moments && (
-            <a
-              class="lg-search-btn"
-              href="/moments/"
-              aria-label="动态"
-              title="动态"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <>
-                  <circle cx="12" cy="12" r="9" />
-                  <circle cx="12" cy="12" r="4.5" />
-                </>
-              </svg>
-            </a>
-          )
-        }
-        {
-          site.pages.archive && (
-            <a
-              class="lg-search-btn"
-              href="/archive/"
-              aria-label="归档"
-              title="归档"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-              </svg>
-            </a>
-          )
-        }
-        {
-          site.pages.friends && (
-            <a
-              class="lg-search-btn"
-              href="/friends/"
-              aria-label="友情链接"
-              title="友情链接"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-              </svg>
-            </a>
-          )
-        }
-        {
-          site.pages.about && (
-            <a
-              class="lg-search-btn"
-              href="/about/"
-              aria-label="个人主页"
-              title="个人主页"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <>
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </>
-              </svg>
-            </a>
-          )
-        }
+        <div class="nav-switchable"><TopButtons isHome={isHome} /></div>
         <button
           type="button"
           class="lg-search-btn"
           id="searchBtn"
           aria-label="搜索"
+          aria-controls="searchPop"
+          aria-expanded="false"
         >
           <svg
             aria-hidden="true"
@@ -280,6 +235,7 @@ const themeCss = `
             ><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"
             ></path></svg
           >
+          <span>搜索</span>
         </button>
       </div>
     </nav>
@@ -343,227 +299,56 @@ const themeCss = `
       }
     </div>
 
-    <!-- 底部 TAB 栏（液态玻璃，常驻） -->
-    <div class="tabbar">
-      {
-        !isHome && (
-          <>
-            <a class="tabbar-item" href="/" aria-label="返回主页">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <>
-                  <path d="M3 10.5L12 3l9 7.5" />
-                  <path d="M5 9.5V21h14V9.5" />
-                </>
-              </svg>
-              <span>返回主页</span>
-            </a>
-            <span class="tabbar-sep" />
-            <button
-              type="button"
-              class="tabbar-item"
-              id="backBtn"
-              aria-label="返回上一页"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <>
-                  <path d="M9 14L4 9l5-5" />
-                  <path d="M20 20v-7a4 4 0 0 0-4-4H8.5" />
-                </>
-              </svg>
-              <span>返回上一页</span>
-            </button>
-            <span class="tabbar-sep" />
-          </>
-        )
-      }
-      {
-        isHome && (
-          <>
-            <button
-              type="button"
-              class="tabbar-item"
-              id="tagBtn"
-              aria-label="分类筛选"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <>
-                  <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.83z" />
-                  <circle cx="7" cy="7" r="1.5" />
-                </>
-              </svg>
-              <span>分类</span>
-            </button>
-            <span class="tabbar-sep" />
-            <button
-              type="button"
-              class="tabbar-item"
-              id="typeBtn"
-              aria-label="类型筛选"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
-              </svg>
-              <span>筛选</span>
-            </button>
-            <span class="tabbar-sep" />
-          </>
-        )
-      }
-      <button
-        type="button"
-        class="tabbar-item"
-        id="tocBtn"
-        aria-label="文章目录"
-        hidden
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg
-        >
-        <span>目录</span>
-      </button>
-      <span class="tabbar-sep" id="tocSep" hidden></span>
-      <button
-        type="button"
-        class="tabbar-item"
-        id="settingsBtn"
-        aria-label="显示设置"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          ><circle cx="12" cy="12" r="3"></circle><path
-            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-          ></path></svg
-        >
-        <span>设置</span>
-      </button>
-      <span class="tabbar-sep"></span>
-      <button
-        type="button"
-        class="tabbar-item"
-        id="shareBtn"
-        aria-label="生成分享卡片"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          ><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path
-            d="M16 6l-4-4-4 4"></path><path d="M12 2v13"></path></svg
-        >
-        <span>分享</span>
-      </button>
-      <span class="tabbar-sep"></span>
-      <button
-        type="button"
-        class="tabbar-item"
-        id="toTop"
-        aria-label="回到顶部"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          ><path d="M12 19V5"></path><path d="M5 12l7-7 7 7"></path></svg
-        >
-        <span>回到顶部</span>
-      </button>
-    </div>
+    <!-- 常驻底栏 -->
+    <nav id="page-actions" class="tabbar" aria-label={journal ? "站点导航" : "页面操作"}>
+      <BottomButtons isHome={isHome} />
+    </nav>
 
-    <!-- 标签面板（主页底栏「标签」弹出，分类筛选） -->
-    <div class="tag-panel" id="tagPanel" hidden>
-      {
-        tags.map((t) => (
-          <button
-            type="button"
-            class={`tag-opt${t === "全部" ? " tag-opt--active" : ""}`}
-            data-tag={t}
-            aria-pressed={t === "全部"}
-          >
-            {t}
-          </button>
-        ))
-      }
-    </div>
 
-    <!-- 类型筛选面板（主页底栏「筛选」弹出：图文/图集/视频） -->
-    <div class="tag-panel" id="typePanel" hidden>
-      <button
-        type="button"
-        class="tag-opt tag-opt--active"
-        data-type="全部"
-        aria-pressed="true">全部</button
-      >
-      <button
-        type="button"
-        class="tag-opt"
-        data-type="image"
-        aria-pressed="false">图文</button
-      >
-      <button
-        type="button"
-        class="tag-opt"
-        data-type="gallery"
-        aria-pressed="false">图集</button
-      >
-      <button
-        type="button"
-        class="tag-opt"
-        data-type="video"
-        aria-pressed="false">视频</button
-      >
-    </div>
+    {isHome && (
+      <>
+        <div class="tag-panel" id="tagPanel" hidden>
+          <div class="filter-group" id="categoryFilters" role="group" aria-label="作品分类">
+            <strong class="filter-label" aria-hidden="true">作品分类</strong>
+            {tags.map(t => (
+              <button type="button" class:list={["tag-opt", { "tag-opt--active": t === "全部" }]}
+                data-tag={t} aria-pressed={t === "全部"}>{t}</button>
+            ))}
+          </div>
+        </div>
+        <div class="tag-panel" id="typePanel" hidden>
+          <div class="filter-group" id="typeFilters" role="group" aria-label="内容类型">
+            <strong class="filter-label" aria-hidden="true">内容类型</strong>
+            {Object.entries({ "全部": "全部", image: "图文", gallery: "图集", video: "视频" }).map(([value, label]) => (
+              <button type="button" class:list={["tag-opt", { "tag-opt--active": value === "全部" }]}
+                data-type={value} aria-pressed={value === "全部"}>{label}</button>
+            ))}
+          </div>
+        </div>
+      </>
+    )}
+    <script is:inline>
+      // 复用同一组按钮；切换风格时保留面板事件和目录的显示状态。
+      (() => {
+        const header = document.querySelector(".lg-nav");
+        const top = header.querySelector(".nav-switchable");
+        const bottom = document.getElementById("page-actions");
+        const sync = () => {
+          const journal = document.documentElement.dataset.siteStyle === "xiaohongshu";
+          const categories = document.getElementById("categoryFilters");
+          const panel = document.getElementById(journal ? "typePanel" : "tagPanel");
+          if (categories && categories.parentElement !== panel) panel.prepend(categories);
+          if (top.contains(document.getElementById("settingsBtn")) === journal) return;
+          const previous = Array.from(top.children);
+          top.replaceChildren(...bottom.children);
+          bottom.replaceChildren(...previous);
+          header.setAttribute("aria-label", journal ? "页面操作" : "站点导航");
+          bottom.setAttribute("aria-label", journal ? "站点导航" : "页面操作");
+        };
+        sync();
+        window.addEventListener("lightaria:style", sync);
+      })();
+    </script>
 
     <!-- 设置面板（布局切换） -->
     <div class="settings-panel" id="settingsPanel" hidden>
@@ -575,6 +360,20 @@ const themeCss = `
           id="settingsClose"
           aria-label="关闭设置">×</button
         >
+      </div>
+      <div class="settings-group" role="group" aria-labelledby="siteStyleLabel">
+        <span class="settings-group__label" id="siteStyleLabel">风格</span>
+        <div class="layout-options">
+          <button type="button" class="layout-opt" data-style="xiaohongshu">扁平</button>
+          <button type="button" class="layout-opt" data-style="glass">模糊玻璃</button>
+        </div>
+      </div>
+      <div class="settings-group xiaohongshu-appearance" role="group" aria-labelledby="mobileAppearanceLabel">
+        <span class="settings-group__label" id="mobileAppearanceLabel">外观</span>
+        <div class="layout-options">
+          <button type="button" class="layout-opt" data-mobile-theme-option="light" aria-pressed="false">浅色</button>
+          <button type="button" class="layout-opt layout-opt--active" data-mobile-theme-option="dark" aria-pressed="true">深色</button>
+        </div>
       </div>
       <div class="settings-group">
         <span class="settings-group__label">布局</span>
@@ -591,15 +390,6 @@ const themeCss = `
         </div>
       </div>
       <div class="settings-group">
-        <span class="settings-group__label">风格</span>
-        <div class="layout-options">
-          <button type="button" class="layout-opt" data-style="glass"
-            >液态玻璃</button
-          >
-          <button type="button" class="layout-opt" data-style="flat"
-            >扁平</button
-          >
-        </div>
         <div class="bg-dim-row" id="blurRow">
           <span class="bg-dim-row__label">玻璃模糊度</span>
           <input
@@ -629,7 +419,7 @@ const themeCss = `
           }
         </div>
       </div>
-      <div class="settings-group">
+      <div class="settings-group classic-appearance">
         <span class="settings-group__label">背景</span>
         <div class="layout-options">
           <button type="button" class="layout-opt" data-bg="on"
@@ -661,26 +451,6 @@ const themeCss = `
             >无限流</button
           >
         </div>
-      </div>
-      <div class="settings-group" role="group" aria-labelledby="activitySettingLabel" aria-describedby="activitySettingHint">
-        <span class="settings-group__label" id="activitySettingLabel">关于页活跃与统计</span>
-        <div class="layout-options">
-          <button
-            type="button"
-            class="layout-opt"
-            data-activity="on"
-            aria-pressed={site.profile.activity.enabled}
-            aria-controls={Astro.url.pathname.startsWith("/about") ? "activityHeatmap" : undefined}
-          >显示</button>
-          <button
-            type="button"
-            class="layout-opt"
-            data-activity="off"
-            aria-pressed={!site.profile.activity.enabled}
-            aria-controls={Astro.url.pathname.startsWith("/about") ? "activityHeatmap" : undefined}
-          >隐藏</button>
-        </div>
-        <small class="settings-group__hint" id="activitySettingHint">活跃图与环图一起切换，选择保存在此浏览器。</small>
       </div>
       <div class="settings-group settings-group--slider">
         <span class="settings-group__label">正文字号</span>
@@ -762,9 +532,6 @@ const themeCss = `
       >
       <div class="lightbox__thumbs" id="lightboxThumbs"></div>
     </div>
-
-    <script src="/vendor/qrcode-core.js" is:inline></script>
-    <script src="/vendor/qrcode-utf8.js" is:inline></script>
 
     <script>
       // 站点全局交互脚本：按关注点拆分为模块，交由 Astro 打包压缩（见 src/scripts/）

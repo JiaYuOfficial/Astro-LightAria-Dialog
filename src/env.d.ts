@@ -3,14 +3,18 @@
 // 2) src/layouts/BaseLayout.astro 经 define:vars 注入的站点运行时配置；
 // 3) CDN 动态加载的第三方库全局变量。
 
-// —— 二维码生成库（qrcode-generator，由 BaseLayout 以 /vendor/qrcode-*.js 引入）——
-declare var qrcode: (
-  typeNumber: number,
-  errorCorrectionLevel: string
-) => {
-  addData(data: string): void;
-  make(): void;
-  createDataURL(cellSize: number, margin: number): string;
+// —— 二维码生成库（qrcode-generator，由 share.js 按需加载）——
+declare var qrcode: {
+  (
+    typeNumber: number,
+    errorCorrectionLevel: string
+  ): {
+    addData(data: string): void;
+    make(): void;
+    createDataURL(cellSize: number, margin: number): string;
+  };
+  stringToBytes: (data: string) => number[];
+  stringToBytesFuncs: Record<string, (data: string) => number[]>;
 };
 
 // —— CDN 按需加载的评论库（见 src/scripts/comments.js）——

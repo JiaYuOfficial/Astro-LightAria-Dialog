@@ -3,6 +3,27 @@ const shareModal = document.getElementById('shareModal');
 const shareImg = document.getElementById('shareImg');
 const shareDownload = document.getElementById('shareDownload');
 const shareModalClose = document.getElementById('shareModalClose');
+
+function loadQrScript(name) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = `/vendor/qrcode-${name}.js`;
+    script.onload = resolve;
+    script.onerror = () => {
+      script.remove();
+      reject(new Error(`无法加载二维码脚本：${name}`));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+async function ensureQrCode() {
+  if (typeof window.qrcode !== 'function') await loadQrScript('core');
+  if (window.qrcode.stringToBytes !== window.qrcode.stringToBytesFuncs['UTF-8']) {
+    await loadQrScript('utf8');
+  }
+}
+
 const SHARE_GRADS = [
   ['#ff9a8b', '#ff6a88'], ['#a18cd1', '#fbc2eb'], ['#84fab0', '#8fd3f4'],
   ['#f6d365', '#fda085'], ['#667eea', '#764ba2'],
@@ -179,7 +200,18 @@ shareModalClose?.addEventListener('click', () => { window.closePanel(shareModal)
 shareModal?.addEventListener('click', (e) => { if (e.target === shareModal) window.closePanel(shareModal); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.closePanel(shareModal); });
 // 底栏分享按钮（全局可用）：文章页生成文章分享卡；主页/其他页生成「当前页面」分享卡
-document.getElementById('shareBtn')?.addEventListener('click', () => {
+const shareBtn = document.getElementById('shareBtn');
+shareBtn?.addEventListener('click', async () => {
+  if (shareBtn.hasAttribute('aria-busy')) return;
+  shareBtn.setAttribute('aria-busy', 'true');
+  try {
+    await ensureQrCode();
+  } catch {
+    showToast('分享卡片加载失败，请重试');
+    return;
+  } finally {
+    shareBtn.removeAttribute('aria-busy');
+  }
   const ps = document.getElementById('pageShare');
   if (ps) {
     const url = location.origin + '/works/' + ps.dataset.slug + '/';

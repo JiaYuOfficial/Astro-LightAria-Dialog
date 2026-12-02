@@ -83,9 +83,10 @@ const listLd = {
   </main>
 
   <script>
+    import { animatePageStep } from '../scripts/page-step';
     // 分类筛选 + 搜索（标签面板与弹出搜索框由 BaseLayout 渲染）
     const tagOpts =
-      document.querySelectorAll<HTMLElement>("#tagPanel .tag-opt");
+      document.querySelectorAll<HTMLElement>("#categoryFilters [data-tag]");
     const items = document.querySelectorAll<HTMLElement>(".feed-item");
     const search = document.getElementById("search");
     const empty = document.getElementById("empty");
@@ -117,12 +118,17 @@ const listLd = {
 
     // 主页展示模式：'paged'（分页翻页）/ 'infinite'（无限流），与设置面板联动
     const feedWrap = document.querySelector<HTMLElement>(".feed-wrap");
-    const DEF_FEED = feedWrap ? feedWrap.dataset.defFeed : "paged";
+    const DEF_FEED = feedWrap?.dataset.defFeed || "paged";
     const PAGE_SIZE = parseInt(
       (feedWrap && feedWrap.dataset.pageSize) || "20",
       10,
     );
-    let feedMode = localStorage.getItem("lightaria-feed-mode") || DEF_FEED;
+    let feedMode = DEF_FEED;
+    try {
+      feedMode = localStorage.getItem("lightaria-feed-mode") || DEF_FEED;
+    } catch {
+      // 浏览器禁用存储时仍可筛选和翻页。
+    }
     let feedPage = 1; // 分页模式当前页
 
     // 先筛选匹配项，再按匹配结果分页（保证分类/搜索下分页正确）
@@ -196,24 +202,20 @@ const listLd = {
           (p === feedPage ? " feed-pager__page--active" : "");
         if (p === feedPage) b.setAttribute("aria-current", "page");
         b.textContent = p;
-        b.addEventListener("click", () => {
-          feedPage = p;
-          apply();
-        });
+        b.addEventListener("click", () => goToPage(p));
         feedPages.appendChild(b);
       });
     }
 
-    feedPrev?.addEventListener("click", () => {
-      if (feedPage > 1) {
-        feedPage--;
-        apply();
-      }
-    });
-    feedNext?.addEventListener("click", () => {
-      feedPage++;
+    function goToPage(next: number) {
+      if (next === feedPage) return;
+      const previous = feedPage;
+      feedPage = next;
       apply();
-    });
+      animatePageStep(document.getElementById("feed"), feedPage - previous);
+    }
+    feedPrev?.addEventListener("click", () => goToPage(feedPage - 1));
+    feedNext?.addEventListener("click", () => goToPage(feedPage + 1));
 
     // 监听设置面板切换（BaseLayout 触发）
     window.addEventListener("lightaria:feed", (e) => {
@@ -237,7 +239,7 @@ const listLd = {
     );
     // 类型筛选（主页底栏「筛选」）：图文/图集/视频
     const typeOpts = document.querySelectorAll<HTMLElement>(
-      "#typePanel .tag-opt",
+      "#typeFilters [data-type]",
     );
     typeOpts.forEach((t) =>
       t.addEventListener("click", () => {

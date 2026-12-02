@@ -1,18 +1,52 @@
-// 站点个性化设置：布局 / 风格 / 背景 / 主题色 / 模糊度 / 亮度 / 字号 / 信息流模式 / 活跃记录。
+// 站点个性化设置：手机外观 / 布局 / 风格 / 背景 / 主题色 / 模糊度 / 亮度 / 字号 / 信息流模式。
 // 状态持久化在 localStorage，默认值来自 body 上的 data-* （由 site.ts 注入）。
-import { initActivitySettings } from './activity-settings.js';
 
-// 活跃记录先初始化；即使浏览器禁用存储，也保留它的即时显示开关。
-initActivitySettings();
+function readPreference(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function savePreference(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* 存储不可用时在当前页生效 */ }
+}
+
+const MOBILE_THEME_KEY = 'lightaria-mobile-theme';
+const mobileThemeOptions = document.querySelectorAll('[data-mobile-theme-option]');
+const mobileThemeColor = document.getElementById('mobileThemeColor');
+
+function showMobileTheme(value) {
+  if (!mobileThemeColor) return;
+  const theme = value === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.mobileTheme = theme;
+  mobileThemeColor.content = document.documentElement.dataset.siteStyle === 'xiaohongshu' ? mobileThemeColor.dataset[theme] : '#0e1420';
+  for (const option of mobileThemeOptions) {
+    const selected = option.dataset.mobileThemeOption === theme;
+    option.setAttribute('aria-pressed', String(selected));
+    option.classList.toggle('layout-opt--active', selected);
+  }
+}
+
+for (const option of mobileThemeOptions) {
+  option.addEventListener('click', () => {
+    const theme = option.dataset.mobileThemeOption;
+    showMobileTheme(theme);
+    savePreference(MOBILE_THEME_KEY, theme);
+  });
+}
 const LAYOUT_KEY = 'photo-blog-layout';
-const STYLE_KEY = 'photo-blog-style';
+const STYLE_KEY = 'lightaria-style';
 const BG_KEY = 'photo-blog-bg';
 const BLUR_KEY = 'photo-blog-blur';
+const mobileViewport = window.matchMedia('(max-width: 880px)');
+const isXiaohongshu = () => document.documentElement.dataset.siteStyle === 'xiaohongshu';
 
 // 网格模式入场顺序：按视觉从上到下重排（columns 瀑布流 DOM 顺序是列优先，视觉会乱）
 // 初始卡片动画处于暂停态（CSS 控制），布局稳定后通过 feed-anim 只触发一次播放，避免「卡两下」
 function orderMasonryByTop() {
   if (!document.body.classList.contains('layout-masonry')) return;
+  // 小红书风格直接展示平铺内容；切回经典风格时卡片也应立即可见。
+  if (isXiaohongshu()) {
+    document.body.classList.add('feed-anim');
+    return;
+  }
   const cards = Array.from(document.querySelectorAll('body.layout-masonry .work-card'));
   if (!cards.length) return;
   const sorted = cards
@@ -34,38 +68,60 @@ function orderMasonryByTop() {
 })();
 
 // 样式/布局切换：信息流淡入过渡
-function pulseFeed() {
+function pulseFeed(userChange) {
   const feed = document.querySelector('.feed-wrap, .archive-card');
   if (!feed) return;
+  if (isXiaohongshu()) {
+    if (userChange && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      feed.animate([{ opacity: .82 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    }
+    return;
+  }
   feed.classList.remove('layout-switch');
   void feed.offsetWidth;
   feed.classList.add('layout-switch');
 }
-function applyLayout(l) {
+function applyLayout(l, userChange = false) {
+  const changed = !document.body.classList.contains('layout-' + l);
   document.body.classList.remove('layout-masonry', 'layout-list', 'layout-compact');
   document.body.classList.add('layout-' + l);
-  localStorage.setItem(LAYOUT_KEY, l);
+  savePreference(LAYOUT_KEY, l);
   document.querySelectorAll('[data-layout]').forEach((b) => {
     b.classList.toggle('layout-opt--active', b.dataset.layout === l);
   });
-  pulseFeed();
-  if (l === 'masonry') setTimeout(orderMasonryByTop, 120);
+  pulseFeed(userChange && changed);
+  if (l === 'masonry') {
+    if (isXiaohongshu()) document.body.classList.add('feed-anim');
+    else setTimeout(orderMasonryByTop, 120);
+  }
 }
-function applyStyle(s) {
-  document.body.classList.remove('style-glass', 'style-flat');
-  document.body.classList.add('style-' + s);
-  localStorage.setItem(STYLE_KEY, s);
-  document.querySelectorAll('[data-style]').forEach((b) => {
-    b.classList.toggle('layout-opt--active', b.dataset.style === s);
-  });
-  // 玻璃模糊度：扁平模式无模糊，隐藏（带过渡动画）
-  const blurRow = document.getElementById('blurRow');
-  if (blurRow) blurRow.classList.toggle('bg-dim-hidden', s !== 'glass');
-  pulseFeed();
+function applyStyle(style, userChange = false) {
+  const changed = document.documentElement.dataset.siteStyle !== style;
+  document.documentElement.dataset.siteStyle = style;
+  document.body.classList.toggle('style-glass', style === 'glass');
+  for (const button of document.querySelectorAll('[data-style]')) {
+    const selected = button.dataset.style === style;
+    button.classList.toggle('layout-opt--active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  showMobileTheme(document.documentElement.dataset.mobileTheme);
+  if (userChange) savePreference(STYLE_KEY, style);
+  if (changed) {
+    window.dispatchEvent(new Event('lightaria:style'));
+    if (userChange) pulseFeed(true);
+  }
 }
+// 从文章返回缓存页时，恢复用户刚选择的风格和外观。
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  const style = readPreference(STYLE_KEY);
+  if (['xiaohongshu', 'glass'].includes(style)) applyStyle(style);
+  const theme = readPreference(MOBILE_THEME_KEY);
+  if (theme) showMobileTheme(theme);
+});
 function applyBg(on) {
   document.body.classList.toggle('has-bg', on);
-  localStorage.setItem(BG_KEY, on ? 'on' : 'off');
+  savePreference(BG_KEY, on ? 'on' : 'off');
   document.querySelectorAll('[data-bg]').forEach((b) => {
     b.classList.toggle('layout-opt--active', (b.dataset.bg === 'on') === on);
   });
@@ -93,33 +149,31 @@ function applyAccent(c) {
   root.setProperty('--bg-blob-2', hexToRgbaJs(c, 0.32));
   root.setProperty('--bg-blob-3', hexToRgbaJs(c, 0.26));
   root.setProperty('--bg-blob-4', hexToRgbaJs(c, 0.22));
-  localStorage.setItem(ACCENT_KEY, c);
+  savePreference(ACCENT_KEY, c);
   document.querySelectorAll('[data-accent]').forEach((b) => {
     b.classList.toggle('color-opt--active', b.dataset.accent === c);
   });
 }
-applyAccent(localStorage.getItem(ACCENT_KEY) || document.body.dataset.defaultAccent || '#66ccff');
+applyAccent(readPreference(ACCENT_KEY) || document.body.dataset.defaultAccent || '#66ccff');
 document.querySelectorAll('[data-accent]').forEach((b) =>
   b.addEventListener('click', () => applyAccent(b.dataset.accent))
 );
 // 初始：本地记忆优先，否则按设备宽度选配置默认（电脑/手机可分开设置）
-const isMobileVw = () => window.innerWidth <= 880;
-const defLayout = (isMobileVw() ? document.body.dataset.layoutMobile : document.body.dataset.layoutDesktop) || 'masonry';
-const defStyle = document.body.dataset.defaultStyle || 'glass';
+const defLayout = (mobileViewport.matches ? document.body.dataset.layoutMobile : document.body.dataset.layoutDesktop) || 'masonry';
 const defBg = document.body.dataset.defaultBg === 'true';
 const defBlur = document.body.dataset.defaultBlur || '16';
-applyLayout(localStorage.getItem(LAYOUT_KEY) || defLayout);
-applyStyle(localStorage.getItem(STYLE_KEY) || defStyle);
-applyBg(localStorage.getItem(BG_KEY) ? localStorage.getItem(BG_KEY) === 'on' : defBg);
+applyLayout(readPreference(LAYOUT_KEY) || defLayout);
+applyStyle(document.documentElement.dataset.siteStyle);
+applyBg(readPreference(BG_KEY) ? readPreference(BG_KEY) === 'on' : defBg);
 
 // 玻璃模糊度滑杆
 const blurRange = document.getElementById('blurRange');
 function applyBlur(v) {
   document.documentElement.style.setProperty('--lg-blur', v + 'px');
   if (blurRange) blurRange.value = v;
-  localStorage.setItem(BLUR_KEY, v);
+  savePreference(BLUR_KEY, v);
 }
-applyBlur(localStorage.getItem(BLUR_KEY) || defBlur);
+applyBlur(readPreference(BLUR_KEY) || defBlur);
 blurRange?.addEventListener('input', () => applyBlur(blurRange.value));
 
 // 背景亮度滑杆（100% = 不压暗最亮，0 = 全黑；内部转压暗强度 dim = (100-p)/100）
@@ -129,11 +183,12 @@ function applyBgDim(p) {
   const dim = Math.max(0, Math.min(1, (100 - p) / 100));
   document.documentElement.style.setProperty('--bg-dim', String(dim));
   if (bgDimRange) bgDimRange.value = p;
-  localStorage.setItem(BG_DIM_KEY, p);
+  savePreference(BG_DIM_KEY, p);
 }
 const defBgDim = parseFloat(document.body.dataset.defaultBgdim || '0.55');
 const defBgDimPct = Math.round((1 - Math.max(0, Math.min(1, defBgDim))) * 100);
-applyBgDim(parseInt(localStorage.getItem(BG_DIM_KEY), 10) || defBgDimPct);
+const savedBgDimPct = parseInt(readPreference(BG_DIM_KEY), 10);
+applyBgDim(Number.isNaN(savedBgDimPct) ? defBgDimPct : savedBgDimPct);
 bgDimRange?.addEventListener('input', () => applyBgDim(bgDimRange.value));
 
 // 正文字号滑杆
@@ -142,17 +197,17 @@ const FONT_KEY = 'photo-blog-font';
 function applyFont(v) {
   document.documentElement.style.setProperty('--md-font-size', v + 'px');
   if (fontRange) fontRange.value = v;
-  localStorage.setItem(FONT_KEY, v);
+  savePreference(FONT_KEY, v);
 }
 const defFont = document.body.dataset.defaultFont || '17';
-applyFont(localStorage.getItem(FONT_KEY) || defFont);
+applyFont(readPreference(FONT_KEY) || defFont);
 fontRange?.addEventListener('input', () => applyFont(fontRange.value));
 
 // 设置面板选项（布局/风格/背景/信息流模式）
 document.querySelectorAll('.layout-opt').forEach((b) =>
   b.addEventListener('click', () => {
-    if (b.dataset.layout) applyLayout(b.dataset.layout);
-    if (b.dataset.style) applyStyle(b.dataset.style);
+    if (b.dataset.layout) applyLayout(b.dataset.layout, true);
+    if (b.dataset.style) applyStyle(b.dataset.style, true);
     if (b.dataset.bg) applyBg(b.dataset.bg === 'on');
     if (b.dataset.feed) applyFeed(b.dataset.feed);
   })
@@ -162,10 +217,10 @@ document.querySelectorAll('.layout-opt').forEach((b) =>
 const FEED_KEY = 'lightaria-feed-mode';
 const defFeed = document.body.dataset.defaultFeed || 'paged';
 function applyFeed(m) {
-  localStorage.setItem(FEED_KEY, m);
+  savePreference(FEED_KEY, m);
   document.querySelectorAll('[data-feed]').forEach((b) => {
     b.classList.toggle('layout-opt--active', b.dataset.feed === m);
   });
   window.dispatchEvent(new CustomEvent('lightaria:feed', { detail: m }));
 }
-applyFeed(localStorage.getItem(FEED_KEY) || defFeed);
+applyFeed(readPreference(FEED_KEY) || defFeed);

@@ -42,7 +42,7 @@ const identity = resolveSiteIdentity(site);
         </div>
       </div>
       <!-- 资料区下方、关于我正文之前：文章与动态活跃日历 -->
-      <ActivityHeatmap enabled={p.activity.enabled} timeZone={p.activity.timeZone} />
+      {p.activity.enabled && <ActivityHeatmap timeZone={p.activity.timeZone} />}
       <!-- 底部：介绍文案矩形（由 md 文档定义） -->
       {Content && (
         <div class="about-desc">

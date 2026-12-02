@@ -4,25 +4,45 @@ const searchBtn = document.getElementById('searchBtn');
 const searchPop = document.getElementById('searchPop');
 const searchInput = document.getElementById('search');
 const searchClose = document.getElementById('searchClose');
+const panelTriggers = new Map(
+  Array.from(document.querySelectorAll('.lg-search-btn[aria-controls], .tabbar-item[aria-controls]'))
+    .map((button) => [button.getAttribute('aria-controls'), button])
+);
 
 // 通用面板动画：open 立即显示 + 入场动画；close 播退场动画后隐藏
 window.openPanel = function (el) {
   if (!el) return;
+  // 同一位置只展开一个工具面板。暂时收起搜索时保留已输入的关键词。
+  if (panelTriggers.has(el.id)) {
+    for (const [id, trigger] of panelTriggers) {
+      if (trigger.hidden) continue;
+      const other = document.getElementById(id);
+      if (other && other !== el && !other.hidden) window.forceClosePanel(other);
+    }
+  }
   el.hidden = false;
   el.classList.remove('out');
+  panelTriggers.get(el.id)?.setAttribute('aria-expanded', 'true');
 };
 window.forceClosePanel = function (el) {
   if (!el) return;
   el.hidden = true;
   el.classList.remove('out');
+  panelTriggers.get(el.id)?.setAttribute('aria-expanded', 'false');
 };
 window.closePanel = function (el, done) {
   if (!el) return;
   if (el.hidden) { done && done(); return; }
+  panelTriggers.get(el.id)?.setAttribute('aria-expanded', 'false');
   el.classList.add('out');
-  const finish = () => { el.hidden = true; el.classList.remove('out'); done && done(); };
-  el.addEventListener('animationend', (e) => { if (e.target === el) finish(); }, { once: true });
-  setTimeout(() => { if (el.classList.contains('out')) finish(); }, 450);
+  const finish = () => {
+    if (!el.classList.contains('out')) return;
+    window.forceClosePanel(el);
+    done?.();
+  };
+  const exit = el.getAnimations().find(animation => animation.animationName);
+  if (exit) exit.finished.then(finish, () => {}); // 重新打开会取消这一次退场
+  else finish();
 };
 
 function openSearch() {
@@ -44,57 +64,35 @@ searchBtn?.addEventListener('click', () => {
 });
 searchClose?.addEventListener('click', closeSearch);
 
-// 标签面板（主页底栏「分类」）：开时收起设置/目录/筛选
-const tagBtn = document.getElementById('tagBtn');
-const tagPanel = document.getElementById('tagPanel');
-tagBtn?.addEventListener('click', () => {
-  if (tagPanel.hidden || tagPanel.classList.contains('out')) {
-    window.forceClosePanel(document.getElementById('settingsPanel'));
-    window.forceClosePanel(document.getElementById('tocPanel'));
-    window.forceClosePanel(document.getElementById('typePanel'));
-    window.openPanel(tagPanel);
-  } else {
-    window.closePanel(tagPanel);
-  }
+for (const id of ['tagPanel', 'typePanel', 'settingsPanel']) {
+  const panel = document.getElementById(id);
+  if (!panel) continue;
+  panelTriggers.get(id)?.addEventListener('click', () => {
+    if (panel.hidden || panel.classList.contains('out')) window.openPanel(panel);
+    else window.closePanel(panel);
+  });
+}
+
+document.getElementById('settingsClose')?.addEventListener('click', () => {
+  window.closePanel(document.getElementById('settingsPanel'));
 });
 
-// 类型筛选面板（主页底栏「筛选」）：开时收起设置/目录/标签
-const typeBtn = document.getElementById('typeBtn');
-const typePanel = document.getElementById('typePanel');
-typeBtn?.addEventListener('click', () => {
-  if (typePanel.hidden || typePanel.classList.contains('out')) {
-    window.forceClosePanel(document.getElementById('settingsPanel'));
-    window.forceClosePanel(document.getElementById('tocPanel'));
-    window.forceClosePanel(tagPanel);
-    window.openPanel(typePanel);
-  } else {
-    window.closePanel(typePanel);
+document.addEventListener('click', (event) => {
+  for (const id of ['tagPanel', 'typePanel']) {
+    const panel = document.getElementById(id);
+    if (!panel || panel.hidden || panel.classList.contains('out')) continue;
+    if (!panel.contains(event.target) && !panelTriggers.get(id)?.contains(event.target)) window.closePanel(panel);
   }
 });
-// 点击面板以外的空白处关闭分类面板
-document.addEventListener('click', (e) => {
-  if (tagPanel.hidden || tagPanel.classList.contains('out')) return;
-  if (e.target.closest('#tagPanel, #tagBtn')) return;
-  window.closePanel(tagPanel);
-});
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.closePanel(tagPanel); });
-
-// 设置面板：开时收起目录
-const settingsBtn = document.getElementById('settingsBtn');
-const settingsPanel = document.getElementById('settingsPanel');
-const settingsClose = document.getElementById('settingsClose');
-settingsBtn?.addEventListener('click', () => {
-  if (settingsPanel.hidden || settingsPanel.classList.contains('out')) {
-    const tp = document.getElementById('tocPanel');
-    if (tp) window.forceClosePanel(tp);
-    window.openPanel(settingsPanel);
-  } else {
-    window.closePanel(settingsPanel);
-  }
-});
-settingsClose?.addEventListener('click', () => { window.closePanel(settingsPanel); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { window.closePanel(settingsPanel); } });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeSearch(); }
+  if (e.key !== 'Escape') return;
+  for (const [id, trigger] of panelTriggers) {
+    if (trigger.hidden) continue;
+    const panel = document.getElementById(id);
+    if (!panel || panel.hidden || panel.classList.contains('out')) continue;
+    if (panel.contains(document.activeElement)) trigger.focus({ preventScroll: true });
+    if (panel === searchPop) closeSearch();
+    else window.closePanel(panel);
+  }
 });

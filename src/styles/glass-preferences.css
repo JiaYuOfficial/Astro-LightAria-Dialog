@@ -1,0 +1,6 @@
+/* ---------- 自定义背景 ---------- */
+:where(html:not([data-site-style="xiaohongshu"])) body.has-bg {
+  background-image: linear-gradient(rgba(6, 9, 15, var(--bg-dim, .55)), rgba(6, 9, 15, var(--bg-dim, .55))), var(--bg-img);
+  background-size: cover, cover;
+  background-position: center, center;
+}
