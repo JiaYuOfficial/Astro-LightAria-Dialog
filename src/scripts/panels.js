@@ -91,7 +91,10 @@ document.addEventListener('keydown', (e) => {
     if (trigger.hidden) continue;
     const panel = document.getElementById(id);
     if (!panel || panel.hidden || panel.classList.contains('out')) continue;
-    if (panel.contains(document.activeElement)) trigger.focus({ preventScroll: true });
+    if (panel.contains(document.activeElement)) {
+      const visibleTrigger = trigger.closest('#navOverflow[hidden]') ? document.getElementById('navMore') : trigger;
+      visibleTrigger.focus({ preventScroll: true });
+    }
     if (panel === searchPop) closeSearch();
     else window.closePanel(panel);
   }

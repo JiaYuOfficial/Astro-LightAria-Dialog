@@ -11,12 +11,20 @@ function savePreference(key, value) {
 const MOBILE_THEME_KEY = 'lightaria-mobile-theme';
 const mobileThemeOptions = document.querySelectorAll('[data-mobile-theme-option]');
 const mobileThemeColor = document.getElementById('mobileThemeColor');
+let themeSwitchTimer = 0;
 
-function showMobileTheme(value) {
+function showMobileTheme(value, userChange = false) {
   if (!mobileThemeColor) return;
   const theme = value === 'light' ? 'light' : 'dark';
-  document.documentElement.dataset.mobileTheme = theme;
-  mobileThemeColor.content = document.documentElement.dataset.siteStyle === 'xiaohongshu' ? mobileThemeColor.dataset[theme] : '#0e1420';
+  const root = document.documentElement;
+  const changed = root.dataset.mobileTheme !== theme;
+  if (userChange && changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    root.dataset.themeSwitching = '';
+    clearTimeout(themeSwitchTimer);
+    themeSwitchTimer = window.setTimeout(() => delete root.dataset.themeSwitching, 260);
+  }
+  root.dataset.mobileTheme = theme;
+  mobileThemeColor.content = root.dataset.siteStyle === 'xiaohongshu' ? mobileThemeColor.dataset[theme] : '#0e1420';
   for (const option of mobileThemeOptions) {
     const selected = option.dataset.mobileThemeOption === theme;
     option.setAttribute('aria-pressed', String(selected));
@@ -27,7 +35,7 @@ function showMobileTheme(value) {
 for (const option of mobileThemeOptions) {
   option.addEventListener('click', () => {
     const theme = option.dataset.mobileThemeOption;
-    showMobileTheme(theme);
+    showMobileTheme(theme, true);
     savePreference(MOBILE_THEME_KEY, theme);
   });
 }
@@ -73,7 +81,10 @@ function pulseFeed(userChange) {
   if (!feed) return;
   if (isXiaohongshu()) {
     if (userChange && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      feed.animate([{ opacity: .82 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+      feed.animate(
+        [{ opacity: .72, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
     }
     return;
   }

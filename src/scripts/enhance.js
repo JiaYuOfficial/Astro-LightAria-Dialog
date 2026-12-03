@@ -84,9 +84,21 @@ function enhanceMdImages(root) {
   });
 }
 
+// 表格自适应容器：宽屏保持 100% 全宽，窄屏平滑横向滚动
+function enhanceTables(root) {
+  root.querySelectorAll('.md table').forEach((table) => {
+    if (table.parentElement?.classList.contains('md-table-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'md-table-wrap';
+    table.parentNode?.insertBefore(wrap, table);
+    wrap.appendChild(table);
+  });
+}
+
 // 内容增强入口（可对指定子树重跑）
 function enhanceContent(root) {
   enhanceCodeBlocks(root);
+  enhanceTables(root);
   enhanceMdImages(root);
 }
 enhanceContent(document);

@@ -1,4 +1,11 @@
 :where(html:not([data-site-style="xiaohongshu"])) {
+  .tabbar > .tabbar-item {
+    text-shadow: 0 0 2px rgba(0,0,0,.85), 0 1px 3px rgba(0,0,0,.65);
+  }
+  .tabbar > .tabbar-item svg {
+    filter: drop-shadow(0 0 1px rgba(0,0,0,.85));
+  }
+
   /* 手机端列表自适应：缩小封面与字体，避免行过高、信息显示不全 */
   @media (max-width: 640px) {
     body.layout-list .work-cover { width: 120px; }

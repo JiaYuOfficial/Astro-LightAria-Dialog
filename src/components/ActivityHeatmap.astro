@@ -252,19 +252,81 @@ const payload = JSON.stringify(counts).replace(/</g, '\\u003c');
   @media (max-width: 960px) { .activity-overview { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
   @media (max-width: 720px) { .activity-heatmap { margin-top: 22px; padding: 12px; } }
   :global(html[data-site-style="xiaohongshu"]) .activity-heatmap {
-    margin-top: 12px;
-    padding: 12px 0 0;
+    margin-top: 14px;
+    padding: 14px 0 0;
     border: 0;
     border-top: 1px solid var(--mobile-line);
     border-radius: 0;
     background: transparent;
+    box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+    --activity-cell-empty: #22262f;
+    --activity-cell-border: rgba(255, 255, 255, .07);
   }
-  :global(html[data-site-style="xiaohongshu"]) .activity-overview { gap: 8px; }
-  :global(html[data-site-style="xiaohongshu"]) .activity-tooltip { background: var(--mobile-panel); color: var(--lg-text); }
+  :global(html[data-site-style="xiaohongshu"]) .activity-overview { gap: 12px; }
+  :global(html[data-site-style="xiaohongshu"]) .activity-scroll { scrollbar-width: none; }
+  :global(html[data-site-style="xiaohongshu"]) .activity-scroll::-webkit-scrollbar { display: none; }
+  :global(html[data-site-style="xiaohongshu"]) .activity-months { color: var(--lg-text-faint); font-weight: 500; }
+  :global(html[data-site-style="xiaohongshu"]) .activity-day,
+  :global(html[data-site-style="xiaohongshu"]) .activity-pad { border-radius: 3.5px; }
+  :global(html[data-site-style="xiaohongshu"]) .activity-day {
+    transition: transform 150ms cubic-bezier(.34, 1.56, .64, 1), filter 160ms ease, outline-color 160ms ease;
+  }
+  :global(html[data-site-style="xiaohongshu"]) .activity-day[data-level="1"] {
+    background: color-mix(in srgb, var(--lg-accent-solid) 38%, var(--mobile-bg));
+    border-color: color-mix(in srgb, var(--lg-accent-solid) 42%, transparent);
+  }
+  :global(html[data-site-style="xiaohongshu"]) .activity-day[data-level="2"] {
+    background: color-mix(in srgb, var(--lg-accent-solid) 68%, var(--mobile-bg));
+    border-color: color-mix(in srgb, var(--lg-accent-solid) 65%, transparent);
+  }
+  :global(html[data-site-style="xiaohongshu"]) .activity-day[data-level="3"] {
+    background: var(--lg-accent-solid);
+    border-color: color-mix(in srgb, var(--lg-accent-solid) 88%, #fff);
+  }
+  :global(html[data-site-style="xiaohongshu"]) .activity-day:hover {
+    transform: scale(1.18);
+    outline: 1.5px solid var(--mobile-accent-ink);
+    outline-offset: 1px;
+    z-index: 1;
+  }
+  :global(html[data-site-style="xiaohongshu"]) .activity-day:focus-visible {
+    outline: 2px solid var(--mobile-accent-ink);
+    outline-offset: 2px;
+    z-index: 2;
+  }
+  :global(html[data-site-style="xiaohongshu"]) .activity-tooltip {
+    background: var(--mobile-panel);
+    color: var(--lg-text);
+    border: 1px solid var(--lg-border);
+    border-radius: 10px;
+    box-shadow: 0 10px 28px var(--mobile-panel-shadow);
+    font-weight: 500;
+  }
   :global(html[data-site-style="xiaohongshu"][data-mobile-theme="light"]) .activity-heatmap {
-    --activity-cell-empty: #e8eef4;
-    --activity-cell-border: rgba(39,63,89,.16);
+    --activity-cell-empty: #eaedf3;
+    --activity-cell-border: rgba(15, 23, 42, .06);
+  }
+  :global(html[data-site-style="xiaohongshu"][data-mobile-theme="light"]) .activity-day[data-level="1"] {
+    background: color-mix(in srgb, var(--lg-accent-solid) 36%, #ffffff);
+  }
+  :global(html[data-site-style="xiaohongshu"][data-mobile-theme="light"]) .activity-day[data-level="2"] {
+    background: color-mix(in srgb, var(--lg-accent-solid) 68%, #ffffff);
+  }
+  :global(html[data-site-style="xiaohongshu"][data-mobile-theme="light"]) .activity-day[data-level="3"] {
+    background: color-mix(in srgb, var(--lg-accent-solid) 92%, #0d2137);
+    border-color: transparent;
+  }
+  @media (width > 880px) {
+    :global(html[data-site-style="xiaohongshu"]) .activity-heatmap {
+      margin-top: 16px;
+      padding: 18px 20px;
+      border: 1px solid var(--mobile-line);
+      border-radius: 16px;
+      background: var(--mobile-surface);
+      box-shadow: var(--mobile-card-shadow);
+    }
+    :global(html[data-site-style="xiaohongshu"]) .activity-overview { gap: 18px; }
   }
 </style>

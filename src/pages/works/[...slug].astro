@@ -101,20 +101,26 @@ const breadcrumbLd = {
       <div class="article-hero">
         {isGallery ? (
           <div class="gallery" id="gallery">
-            <div class="gallery__track" style={gallerySize && `--gallery-ratio: ${gallerySize.width} / ${gallerySize.height}`}>
-              {images.map((src, i) => (
-                <div class="gallery__slide">
-                  <img src={src} alt={`${title} ${i + 1}`} loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} decoding="async" />
-                </div>
-              ))}
+            <div class="gallery__stage">
+              <div class="gallery__track" style={gallerySize && `--gallery-ratio: ${gallerySize.width} / ${gallerySize.height}`}>
+                {images.map((src, i) => (
+                  <div class="gallery__slide">
+                    <img src={src} alt={`${title} ${i + 1}`} loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} decoding="async" />
+                  </div>
+                ))}
+              </div>
+              {images.length > 1 && (
+                <>
+                  <button type="button" class="gallery__nav gallery__nav--prev" id="galleryPrev" aria-label="上一张">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                  </button>
+                  <button type="button" class="gallery__nav gallery__nav--next" id="galleryNext" aria-label="下一张">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                  </button>
+                </>
+              )}
             </div>
-            <button type="button" class="gallery__nav gallery__nav--prev" id="galleryPrev" aria-label="上一张">
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-            </button>
-            <button type="button" class="gallery__nav gallery__nav--next" id="galleryNext" aria-label="下一张">
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
-            </button>
-            <div class="gallery__dots" id="galleryDots"></div>
+            {images.length > 1 && <div class="gallery__dots" id="galleryDots"></div>}
           </div>
         ) : type === 'video' && video ? (
           <video
@@ -447,7 +453,7 @@ const breadcrumbLd = {
       }
       let gIdx = 0;
       const setDot = () => {
-        dotsWrap.querySelectorAll('.gallery__dot').forEach((d, j) => {
+        dotsWrap?.querySelectorAll('.gallery__dot').forEach((d, j) => {
           const active = j === gIdx;
           d.classList.toggle('gallery__dot--active', active);
           if (active) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');

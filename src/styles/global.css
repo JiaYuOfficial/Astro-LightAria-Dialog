@@ -5,6 +5,7 @@
 :root {
   --lg-blur: 16px;
   --lg-saturate: 170%;
+  --lg-backdrop: blur(var(--lg-blur)) saturate(var(--lg-saturate));
   --radius-pill: 999px;
   --radius-lg: 20px;
   --radius-md: 12px;
@@ -82,8 +83,8 @@ img { max-width: 100%; }
   border-radius: var(--radius-lg);
   background: var(--lg-glass);
   border: 1px solid var(--lg-border);
-  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
-  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  backdrop-filter: var(--lg-backdrop);
   box-shadow: var(--lg-shadow);
 }
 .lg-nav__brand {
@@ -465,7 +466,7 @@ body.layout-list .work-card:hover .work-arrow { color: var(--lg-accent-solid); t
 .tag-opt--active { background: var(--lg-accent-solid); border-color: var(--lg-accent-border); font-weight: 600; }
 
 
-:root:not([data-site-style="xiaohongshu"]) :is(.xiaohongshu-appearance, .archive-picker, .archive-thumb, .archive-year__total) { display: none; }
+:root:not([data-site-style="xiaohongshu"]) :is(.xiaohongshu-appearance, .archive-thumb, .archive-year__total) { display: none; }
 
 /* ---------- 设置面板（底栏弹出，同目录面板风格） ---------- */
 .settings-panel {
@@ -785,6 +786,12 @@ body.layout-list .work-card:hover .work-arrow { color: var(--lg-accent-solid); t
 }
 .lightbox__thumb:hover { opacity: 1; transform: translateY(-2px); }
 .lightbox__thumb--active { opacity: 1; border-color: var(--lg-accent-solid); }
+.md-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 18px 0;
+}
+.md-table-wrap > table { margin: 0; }
 .md table {
   width: 100%; margin: 18px 0;
   border-collapse: collapse;
@@ -853,6 +860,7 @@ body.layout-list .work-card:hover .work-arrow { color: var(--lg-accent-solid); t
   border: 1px solid var(--lg-border);
 }
 .cat-filter__pill {
+  display: inline-flex; align-items: center; gap: 5px;
   padding: 5px 16px;
   border-radius: var(--radius-pill);
   background: rgba(255,255,255,.10);
@@ -862,6 +870,11 @@ body.layout-list .work-card:hover .work-arrow { color: var(--lg-accent-solid); t
   text-decoration: none;
   cursor: pointer;
   transition: background .25s ease, color .25s ease, transform .15s ease;
+}
+.cat-filter__count {
+  font-size: .85em;
+  opacity: .72;
+  font-variant-numeric: tabular-nums;
 }
 .cat-filter__pill:hover { background: var(--lg-accent-solid); border-color: var(--lg-accent-border); color: #fff; transform: translateY(-1px); }
 .cat-filter__pill--active {
@@ -1083,8 +1096,10 @@ body.layout-list .work-card:hover .work-arrow { color: var(--lg-accent-solid); t
 .back-btn:active { transform: scale(.95); }
 .back-btn svg { width: 12px; height: 12px; }
 
-.foot { max-width: 1280px; margin: 0 auto 30px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; text-align: center; font-size: 12.5px; color: var(--lg-text-dim); }
-.foot-icp { margin-left: 10px; color: var(--lg-text); text-decoration: none; transition: color .3s ease; }
+.foot { max-width: 1280px; margin: 0 auto 30px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 10px; text-align: center; font-size: 12.5px; color: var(--lg-text-dim); }
+.foot-html { min-width: 0; overflow-wrap: anywhere; }
+.foot-html a { color: var(--lg-text); text-decoration: underline; text-underline-offset: .16em; }
+.foot-icp { color: var(--lg-text); text-decoration: none; transition: color .3s ease; }
 .foot-icp:hover { color: var(--lg-accent-solid); }
 
 /* ---------- 底部 TAB 栏（液态玻璃，扁平） ---------- */
@@ -1105,11 +1120,9 @@ body { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .tabbar {
-    /* 整块玻璃统一调节背后景物明暗，保留透出的色彩和轮廓。 */
-    --dock-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) var(--dock-tone, brightness(.48));
-    background: var(--dock-tint, rgba(20,28,41,.30));
-    -webkit-backdrop-filter: var(--dock-filter);
-    backdrop-filter: var(--dock-filter);
+    background: var(--dock-tint, var(--lg-glass));
+    -webkit-backdrop-filter: var(--dock-filter, var(--lg-backdrop));
+    backdrop-filter: var(--dock-filter, var(--lg-backdrop));
   }
 }
 .tabbar-item {
@@ -1553,6 +1566,7 @@ body.layout-compact .work-card:hover .work-arrow { color: var(--lg-accent-solid)
 
 /* ---------- 图集轮播（小红书式多图左右滑动） ---------- */
 .gallery { position: relative; max-width: 920px; margin: 20px auto 0; }
+.gallery__stage { position: relative; }
 .gallery__track {
   display: flex;
   overflow-x: auto;
@@ -1976,7 +1990,7 @@ body.layout-compact .work-card:hover .work-arrow { color: var(--lg-accent-solid)
     ::view-transition-group(root) { animation: none; }
     ::view-transition-old(root),
     ::view-transition-new(root) {
-      animation: page-leave 220ms linear both;
+      animation: page-leave 240ms var(--page-transition-ease, linear) both;
       mix-blend-mode: normal;
     }
     ::view-transition-new(root) { animation-name: page-enter; }

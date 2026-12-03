@@ -270,6 +270,7 @@ friendsInfo: {
 | `subtitle` | 导航栏副标题，可留空 |
 | `description` | SEO 描述及友链本站描述 |
 | `background` / `showBackground` | 背景图与开关 |
+| `footer.html` | 页脚附加 HTML，默认显示带 GitHub 链接的项目署名。设为 `''` 可隐藏。 |
 | `theme.accent` | 主题强调色 |
 | `profile.title` / `profile.basics` | 仅关于页简介与基本信息 |
 | `profile.activity.enabled` / `profile.activity.timeZone` | 关于页活跃与统计的构建开关与统计时区（默认开启、`Asia/Shanghai`） |

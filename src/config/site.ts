@@ -49,8 +49,10 @@ export const site = {
 
   // 页脚自定义（预留备案信息位置）
   footer: {
-    // 页脚文案（留空则显示默认「Liquid Glass · 品牌 · 摄影作品集」）
+    // 页脚文案（留空则显示站点名称）
     text: '',
+    // 页脚附加 HTML，留空时隐藏。
+    html: 'Power by <a href="https://github.com/JiaYuOfficial/Astro-LightAria-Dialog" target="_blank" rel="noopener noreferrer">Astro-LightAria-Dialog</a>',
     // ICP 备案号：备案完成后填写（如 '粤ICP备12345678号'），自动显示在页脚并链接到工信部
     icp: '', // 备案完成后填写，如 '粤ICP备12345678号'
     // 公安备案号（如 '粤公网安备 4400000000号'）：留空不显示，填写后显示在 ICP 后并链接到公安备案查询

@@ -30,7 +30,7 @@ for (const w of works) {
 }
 const cats = [...catGroups.keys()];
 
-// 按标签分组（标签视图）：遍历所有文章的附加标签
+// 按标签分组（标签视图）：遍历所有文章的附加标签，按篇数降序更便于查找
 const tagGroups = new Map<string, typeof works>();
 for (const w of works) {
   for (const tg of (w.data.tags || [])) {
@@ -38,10 +38,15 @@ for (const w of works) {
     tagGroups.get(tg)!.push(w);
   }
 }
-const allTags = [...tagGroups.keys()];
+const allTags = [...tagGroups.keys()].sort((a, b) => tagGroups.get(b)!.length - tagGroups.get(a)!.length);
 
 function md(date: Date) {
   return date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+}
+function splitTitleSuffix(rawTitle: string, category: string) {
+  const title = rawTitle.trimEnd();
+  const suffix = [`【${category}】`, `[${category}]`].find(mark => title !== mark && title.endsWith(mark)) || '';
+  return { main: title.slice(0, title.length - suffix.length), suffix };
 }
 ---
 
@@ -51,26 +56,13 @@ function md(date: Date) {
       <header class="archive-heading">
         <h1 class="archive-title">归档</h1>
         <p class="archive-count">共 {works.length} 篇作品 · {cats.length} 个分类 · {allTags.length} 个标签</p>
-        <label class="archive-picker">
-          <span class="sr-only">按分类或标签筛选作品</span>
-          <select id="archivePicker">
-            <option value="">全部作品</option>
-            {cats.length > 0 && <optgroup label="分类">
-              {cats.map(c => <option value={`cat-${c}`}>{c}</option>)}
-            </optgroup>}
-            {allTags.length > 0 && <optgroup label="标签">
-              {allTags.map(t => <option value={`tag-${t}`}>{t}</option>)}
-            </optgroup>}
-          </select>
-          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4 4-4"/></svg>
-        </label>
       </header>
 
-      <!-- 筛选器：时间 / 分类 / 标签 -->
-      <div class="archive-tabs" id="archiveTabs">
-        <button type="button" class="archive-tab" data-view="time">按时间</button>
-        <button type="button" class="archive-tab" data-view="cat">按分类</button>
-        <button type="button" class="archive-tab" data-view="tag">按标签</button>
+      <!-- 视图切换：按时间 / 按分类 / 按标签 -->
+      <div class="archive-tabs" id="archiveTabs" role="group" aria-label="归档浏览方式">
+        <button type="button" class="archive-tab" data-view="time" aria-pressed="true">按时间</button>
+        <button type="button" class="archive-tab" data-view="cat" aria-pressed="false">按分类</button>
+        <button type="button" class="archive-tab" data-view="tag" aria-pressed="false">按标签</button>
       </div>
 
       <!-- 时间视图 -->
@@ -89,12 +81,11 @@ function md(date: Date) {
                   {monthWorks.map((w) => {
                     const thumbnail = w.data.cover || w.data.images[0];
                     const category = getCategory(w);
-                    const title = w.data.title.trimEnd();
-                    const suffix = [`【${category}】`, `[${category}]`].find(mark => title !== mark && title.endsWith(mark)) || '';
+                    const { main, suffix } = splitTitleSuffix(w.data.title, category);
                     return (
                       <a class="archive-item" href={`/works/${w.id}/`}>
                         <time class="archive-item__date" datetime={w.data.date.toISOString()}>{md(w.data.date)}</time>
-                        <span class="archive-item__title">{title.slice(0, title.length - suffix.length)}{suffix && <span class="archive-title-suffix">{suffix}</span>}</span>
+                        <span class="archive-item__title">{main}{suffix && <span class="archive-title-suffix">{suffix}</span>}</span>
                         <span class="archive-item__tag archive-item__tag--cat">{category}</span>
                         <span class="archive-thumb" aria-hidden="true">
                           {thumbnail ? <img src={thumbnail} alt="" loading="lazy" decoding="async" width="64" height="56" /> :
@@ -120,54 +111,83 @@ function md(date: Date) {
       </section>
       {!works.length && <p class="archive-count">暂无作品</p>}
 
-      <!-- 分类视图 -->
+      <!-- 分类视图：直出分类胶囊索引 + 即时筛选列表 -->
       <section id="view-cat" class="archive-view" hidden>
-        <div class="cat-filter" id="catFilter">
-          <button type="button" class="cat-filter__pill cat-filter__pill--all cat-filter__pill--active" data-cat="">全部</button>
+        <div class="cat-filter" id="catFilter" role="group" aria-label="按分类筛选">
+          <button type="button" class="cat-filter__pill cat-filter__pill--all cat-filter__pill--active" data-cat="" aria-pressed="true">
+            <span>全部</span><span class="cat-filter__count">{works.length}</span>
+          </button>
           {cats.map((c) => (
-            <button type="button" class="cat-filter__pill" data-cat={c}>{c}</button>
+            <button type="button" class="cat-filter__pill" data-cat={c} aria-pressed="false">
+              <span>{c}</span><span class="cat-filter__count">{catGroups.get(c)!.length}</span>
+            </button>
           ))}
         </div>
         {cats.map((c) => (
-          <div class="archive-year cat-section" id={`cat-${c}`} data-cat={c}>
+          <div class="archive-year archive-group cat-section" id={`cat-${c}`} data-cat={c}>
             <h2 class="archive-year__title">
               <span class="archive-cat-pill">{c}</span>
               <small>{catGroups.get(c)!.length} 篇</small>
             </h2>
             <div class="archive-list">
-              {catGroups.get(c)!.map((w) => (
-                <a class="archive-item" href={`/works/${w.id}/`}>
-                  <span class="archive-item__date">{md(w.data.date)}</span>
-                  <span class="archive-item__title">{w.data.title}</span>
-                </a>
-              ))}
+              {catGroups.get(c)!.map((w) => {
+                const thumbnail = w.data.cover || w.data.images[0];
+                const { main, suffix } = splitTitleSuffix(w.data.title, c);
+                return (
+                  <a class="archive-item archive-item--compact" href={`/works/${w.id}/`}>
+                    <time class="archive-item__date" datetime={w.data.date.toISOString()}>{md(w.data.date)}</time>
+                    <span class="archive-item__title">{main}{suffix && <span class="archive-title-suffix">{suffix}</span>}</span>
+                    <span class="archive-thumb" aria-hidden="true">
+                      {thumbnail ? <img src={thumbnail} alt="" loading="lazy" decoding="async" width="64" height="56" /> :
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M6 3.5h9l3 3V20H6zM14 3.5V8h4M9 12h6M9 15h4"/>
+                        </svg>}
+                    </span>
+                  </a>
+                );
+              })}
             </div>
           </div>
         ))}
       </section>
 
-      <!-- 标签视图 -->
+      <!-- 标签视图：直出标签胶囊索引 + 即时筛选列表 -->
       <section id="view-tag" class="archive-view" hidden>
-        <div class="cat-filter" id="tagFilter">
-          <button type="button" class="cat-filter__pill cat-filter__pill--all cat-filter__pill--active" data-tag="">全部</button>
+        <div class="cat-filter" id="tagFilter" role="group" aria-label="按标签筛选">
+          <button type="button" class="cat-filter__pill cat-filter__pill--all cat-filter__pill--active" data-tag="" aria-pressed="true">
+            <span>全部</span><span class="cat-filter__count">{allTags.length}</span>
+          </button>
           {allTags.map((tg) => (
-            <button type="button" class="cat-filter__pill" data-tag={tg}>{tg}</button>
+            <button type="button" class="cat-filter__pill" data-tag={tg} aria-pressed="false">
+              <span>#{tg}</span><span class="cat-filter__count">{tagGroups.get(tg)!.length}</span>
+            </button>
           ))}
         </div>
         {allTags.map((tg) => (
-          <div class="archive-year tag-section" id={`tag-${tg}`} data-tag={tg}>
+          <div class="archive-year archive-group tag-section" id={`tag-${tg}`} data-tag={tg}>
             <h2 class="archive-year__title">
-              <span class="archive-cat-pill">{tg}</span>
+              <span class="archive-cat-pill">#{tg}</span>
               <small>{tagGroups.get(tg)!.length} 篇</small>
             </h2>
             <div class="archive-list">
-              {tagGroups.get(tg)!.map((w) => (
-                <a class="archive-item" href={`/works/${w.id}/`}>
-                  <span class="archive-item__date">{md(w.data.date)}</span>
-                  <span class="archive-item__title">{w.data.title}</span>
-                  <span class="archive-item__tag archive-item__tag--cat">{getCategory(w)}</span>
-                </a>
-              ))}
+              {tagGroups.get(tg)!.map((w) => {
+                const thumbnail = w.data.cover || w.data.images[0];
+                const category = getCategory(w);
+                const { main, suffix } = splitTitleSuffix(w.data.title, category);
+                return (
+                  <a class="archive-item" href={`/works/${w.id}/`}>
+                    <time class="archive-item__date" datetime={w.data.date.toISOString()}>{md(w.data.date)}</time>
+                    <span class="archive-item__title">{main}{suffix && <span class="archive-title-suffix">{suffix}</span>}</span>
+                    <span class="archive-item__tag archive-item__tag--cat">{category}</span>
+                    <span class="archive-thumb" aria-hidden="true">
+                      {thumbnail ? <img src={thumbnail} alt="" loading="lazy" decoding="async" width="64" height="56" /> :
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M6 3.5h9l3 3V20H6zM14 3.5V8h4M9 12h6M9 15h4"/>
+                        </svg>}
+                    </span>
+                  </a>
+                );
+              })}
             </div>
           </div>
         ))}
@@ -178,14 +198,22 @@ function md(date: Date) {
   <script>
     import { animatePageStep } from '../scripts/page-step';
     const tabs = document.querySelector<HTMLElement>('#archiveTabs')!;
-    const picker = document.querySelector<HTMLSelectElement>('#archivePicker');
     const isXiaohongshu = () => document.documentElement.dataset.siteStyle === 'xiaohongshu';
+    const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
     const views = {
       time: document.getElementById('view-time')!,
       cat: document.getElementById('view-cat')!,
       tag: document.getElementById('view-tag')!,
     };
     type View = keyof typeof views;
+
+    function pulseView(element: HTMLElement | null) {
+      if (!element || reducedMotion()) return;
+      element.animate(
+        [{ opacity: .55, transform: 'translateY(5px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+    }
 
     function renderArchive() {
       const url = new URL(location.href);
@@ -199,38 +227,31 @@ function md(date: Date) {
       if (section) view = views.cat.contains(section) ? 'cat' : 'tag';
 
       const journal = isXiaohongshu();
-      const visibleView = journal ? 'time' : view;
-      for (const [key, element] of Object.entries(views)) element.hidden = key !== visibleView;
+      for (const [key, element] of Object.entries(views)) element.hidden = key !== view;
 
       for (const button of tabs.querySelectorAll<HTMLButtonElement>('[data-view]')) {
         const active = button.dataset.view === view;
         button.classList.toggle('archive-tab--active', active);
         button.setAttribute('aria-pressed', String(active));
       }
-      if (picker) picker.value = section?.id ?? '';
 
-      // 两种布局共用现有分类/标签分组。移动端按这些作品链接筛选时间线，每篇只出现一次。
-      const matches = journal && section
-        ? new Set(Array.from(section.querySelectorAll('a'), a => a.href))
-        : null;
+      // 时间视图：扁平模式按月折叠 + 每月分页
       const saved = history.state?.archiveBrowse;
-      const restore = saved && saved.filter === (section?.id ?? '');
-      let selectedMonth = restore ? saved.month : undefined;
+      let selectedMonth = saved?.month;
       const pageSize = Number(views.time.dataset.pageSize);
       for (const year of views.time.querySelectorAll<HTMLElement>('.archive-year')) {
         let count = 0;
         for (const month of year.querySelectorAll<HTMLDetailsElement>('.archive-month')) {
           const items = Array.from(month.querySelectorAll<HTMLAnchorElement>('.archive-item'));
-          const filtered = matches ? items.filter(item => matches.has(item.href)) : items;
-          count += filtered.length;
-          month.hidden = !filtered.length;
-          if (selectedMonth === undefined && filtered.length) selectedMonth = month.dataset.month;
+          count += items.length;
+          month.hidden = !items.length;
+          if (selectedMonth === undefined && items.length) selectedMonth = month.dataset.month;
           month.open = !journal || selectedMonth === month.dataset.month;
-          month.querySelector('.archive-month__count')!.textContent = filtered.length + ' 篇';
-          const pages = Math.ceil(filtered.length / pageSize);
-          const page = restore && month.open ? Math.min(saved.page, pages) || 1 : 1;
+          month.querySelector('.archive-month__count')!.textContent = items.length + ' 篇';
+          const pages = Math.ceil(items.length / pageSize);
+          const page = saved && month.open ? Math.min(saved.page, pages) || 1 : 1;
           const start = (page - 1) * pageSize;
-          const visible = journal ? new Set(filtered.slice(start, start + pageSize)) : null;
+          const visible = journal ? new Set(items.slice(start, start + pageSize)) : null;
           for (const item of items) item.hidden = visible !== null && !visible.has(item);
           const pager = month.querySelector<HTMLElement>('.archive-month__pager');
           if (pager) {
@@ -245,9 +266,11 @@ function md(date: Date) {
         const total = year.querySelector('.archive-year__total');
         if (total) total.textContent = count + ' 篇';
       }
-      if (!journal && view !== 'time') {
-        for (const group of views[view].querySelectorAll<HTMLElement>('.archive-year')) {
-          group.hidden = section !== null && group !== section;
+
+      // 分类与标签视图：双模式均直出胶囊索引并即时筛选分组
+      if (view !== 'time') {
+        for (const groupEl of views[view].querySelectorAll<HTMLElement>('.archive-year')) {
+          groupEl.hidden = section !== null && groupEl !== section;
         }
         for (const button of views[view].querySelectorAll<HTMLButtonElement>('.cat-filter__pill')) {
           const active = (button.dataset[view] || '') === (section?.dataset[view] || '');
@@ -264,6 +287,7 @@ function md(date: Date) {
       url.hash = group ? view + '-' + encodeURIComponent(group) : '';
       history.replaceState({ ...history.state, archiveBrowse: null }, '', url);
       renderArchive();
+      pulseView(views[view]);
     }
 
     tabs.addEventListener('click', event => {
@@ -273,11 +297,15 @@ function md(date: Date) {
     for (const view of ['cat', 'tag'] as const) {
       views[view].querySelector('.cat-filter')?.addEventListener('click', event => {
         const button = (event.target as Element).closest<HTMLButtonElement>('.cat-filter__pill');
-        if (button) selectView(view, button.dataset[view]);
+        if (!button) return;
+        const value = button.dataset[view] || '';
+        // 再次点击当前选中的具体分类/标签即可一键切回「全部」
+        const next = value && button.classList.contains('cat-filter__pill--active') ? '' : value;
+        selectView(view, next);
       });
     }
     views.time.addEventListener('click', event => {
-      if (!picker || !isXiaohongshu()) return;
+      if (!isXiaohongshu()) return;
       const control = (event.target as Element).closest<HTMLElement>('summary, button[data-step]');
       const month = control?.closest<HTMLDetailsElement>('.archive-month');
       if (!month || !control) return;
@@ -285,18 +313,12 @@ function md(date: Date) {
       const step = Number(control.dataset.step || 0);
       const current = Number(month.querySelector<HTMLElement>('.archive-month__pager')?.dataset.page || 1);
       const archiveBrowse = {
-        filter: picker.value,
         month: !step && month.open ? null : month.dataset.month,
         page: step ? current + step : 1,
       };
       history.replaceState({ ...history.state, archiveBrowse }, '');
       renderArchive();
       if (step) animatePageStep(month.querySelector('.archive-list'), step);
-    });
-    picker?.addEventListener('change', () => {
-      const value = picker.value;
-      if (!value) selectView('time');
-      else selectView(value.startsWith('cat-') ? 'cat' : 'tag', value.slice(4));
     });
     window.addEventListener('lightaria:style', renderArchive);
     window.addEventListener('hashchange', renderArchive);

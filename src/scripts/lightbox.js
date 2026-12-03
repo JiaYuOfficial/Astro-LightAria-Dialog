@@ -10,11 +10,21 @@ function collectImages() {
   // hero 封面不可点击预览；图集轮播图与正文图、动态图可预览
   return Array.from(document.querySelectorAll('.md img, .gallery__slide img, .moment-img'));
 }
-function renderLightbox() {
+function renderLightbox(animateSwap = false) {
   const img = lbImages[lbIndex];
   if (!img) return;
-  lightboxImg.src = img.currentSrc || img.src;
-  lightboxImg.alt = img.alt || '';
+  const nextSrc = img.currentSrc || img.src;
+  const applySrc = () => {
+    lightboxImg.src = nextSrc;
+    lightboxImg.alt = img.alt || '';
+    lightboxImg.style.opacity = '';
+  };
+  if (animateSwap && lightboxImg.src && lightboxImg.src !== nextSrc && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    lightboxImg.style.opacity = '0.25';
+    requestAnimationFrame(applySrc);
+  } else {
+    applySrc();
+  }
   lightboxThumbs.querySelector('.lightbox__thumb--active')?.classList.remove('lightbox__thumb--active');
   const thumb = lightboxThumbs.children[lbIndex];
   if (thumb) {
@@ -38,16 +48,16 @@ function openLightboxAt(img) {
     t.src = im.currentSrc || im.src;
     t.alt = im.alt || '';
     t.className = 'lightbox__thumb';
-    t.addEventListener('click', () => { lbIndex = i; renderLightbox(); });
+    t.addEventListener('click', () => { lbIndex = i; renderLightbox(true); });
     lightboxThumbs.appendChild(t);
   });
   window.openPanel(lightbox);
-  renderLightbox();
+  renderLightbox(false);
 }
 function stepLightbox(d) {
   if (!lbImages.length) return;
   lbIndex = (lbIndex + d + lbImages.length) % lbImages.length;
-  renderLightbox();
+  renderLightbox(true);
 }
 document.addEventListener('click', (e) => {
   // 与 collectImages 保持一致：hero 封面不可预览，正文/图集/动态图可预览

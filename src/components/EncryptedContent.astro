@@ -305,9 +305,63 @@ const sessionKey = `lightaria:pw:${slug}`;
     opacity: 0.5;
     cursor: not-allowed;
   }
-  :global(html[data-site-style="xiaohongshu"]) .enc-panel { margin-bottom: 12px; padding: 14px 0; border: 0; background: transparent; }
-  :global(html[data-site-style="xiaohongshu"]) .enc-icon { color: var(--mobile-accent-ink); }
-  :global(html[data-site-style="xiaohongshu"]) #password-input { font-size: 16px; border-color: var(--lg-border); background: var(--mobile-control); }
-  :global(html[data-site-style="xiaohongshu"]) #password-submit { color: var(--mobile-accent-ink); border-color: var(--lg-accent-border); background: var(--lg-accent); }
-  :global(html[data-site-style="xiaohongshu"][data-mobile-theme="light"]) .enc-error { color: #b72433; }
+  :global(html[data-site-style="xiaohongshu"]) .enc-panel {
+    margin: 8px auto 16px;
+    padding: 20px 0 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  @media (width > 880px) {
+    :global(html[data-site-style="xiaohongshu"]) .enc-panel {
+      margin: 12px auto 24px;
+      padding: 36px 26px 32px;
+      border: 1px solid var(--mobile-line);
+      border-radius: 18px;
+      background: var(--mobile-surface);
+      box-shadow: var(--mobile-card-shadow);
+    }
+  }
+  :global(html[data-site-style="xiaohongshu"]) .enc-icon {
+    width: 56px;
+    height: 56px;
+    padding: 13px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background: var(--selected-fill);
+    border: 1px solid var(--selected-border);
+    color: var(--mobile-accent-ink);
+  }
+  :global(html[data-site-style="xiaohongshu"]) .enc-title { color: var(--lg-text); font-size: 1.125rem; font-weight: 700; }
+  :global(html[data-site-style="xiaohongshu"]) .enc-sub { color: var(--lg-text-dim); opacity: 1; margin-top: 2px; }
+  :global(html[data-site-style="xiaohongshu"]) .enc-hint { color: var(--lg-text-faint); opacity: 1; }
+  :global(html[data-site-style="xiaohongshu"]) #password-input {
+    font-size: 15px;
+    color: var(--lg-text);
+    border: 1px solid var(--lg-border);
+    background: var(--mobile-control);
+    border-radius: 12px;
+    transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+  }
+  :global(html[data-site-style="xiaohongshu"]) #password-input:focus {
+    outline: none;
+    background: var(--mobile-surface);
+    border-color: var(--selected-border);
+    box-shadow: 0 0 0 3px var(--selected-glow, color-mix(in srgb, var(--lg-accent-solid) 18%, transparent));
+  }
+  :global(html[data-site-style="xiaohongshu"]) #password-submit {
+    color: var(--mobile-accent-ink);
+    border: 1px solid var(--selected-border);
+    background: var(--selected-fill);
+    border-radius: 12px;
+    transition: background-color 180ms ease, border-color 180ms ease, transform 140ms ease, box-shadow 180ms ease;
+  }
+  :global(html[data-site-style="xiaohongshu"]) #password-submit:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--lg-accent-solid) 24%, var(--mobile-surface));
+    border-color: var(--lg-accent-solid);
+    transform: translateY(-1px);
+  }
+  :global(html[data-site-style="xiaohongshu"]) #password-submit:active:not(:disabled) { transform: scale(.96); }
+  :global(html[data-site-style="xiaohongshu"][data-mobile-theme="light"]) .enc-error { color: #c82333; }
 </style>
